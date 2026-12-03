@@ -1,5 +1,5 @@
 import pytest
-from app.core.phone import normalize_phone, prepare_phone_prefix_search
+from app.core.phone import normalize_optional_phone, normalize_phone, prepare_phone_prefix_search
 
 
 def test_normalize_phone_valid():
@@ -51,3 +51,12 @@ def test_prepare_phone_prefix_search():
     assert prepare_phone_prefix_search("+7 (912)") == "7912%"
     assert prepare_phone_prefix_search("8-912") == "7912%"
     assert prepare_phone_prefix_search("9") == "79%"
+
+
+def test_normalize_optional_phone():
+    assert normalize_optional_phone(None) is None
+    assert normalize_optional_phone("") is None
+    assert normalize_optional_phone("   \t ") is None
+    assert normalize_optional_phone("+7 (912) 345-67-89") == "79123456789"
+    with pytest.raises(ValueError):
+        normalize_optional_phone("12345")

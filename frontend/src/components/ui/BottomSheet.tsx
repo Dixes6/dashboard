@@ -41,7 +41,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={title || 'Модальное окно'}
-        className={`relative z-10 w-full max-w-[480px] mx-auto bg-surface border-t border-border rounded-t-card p-6 shadow-2xl flex flex-col max-h-[85vh] transition-transform duration-150 pb-[calc(1.5rem+env(safe-area-inset-bottom))] ${className}`}
+        className={`relative z-10 w-full max-w-[480px] mx-auto bg-surface border-t border-border rounded-t-card p-6 shadow-2xl flex flex-col max-h-[85dvh] transition-transform duration-150 pb-[calc(1.5rem+env(safe-area-inset-bottom))] ${className}`}
       >
         <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />
         {title ? (

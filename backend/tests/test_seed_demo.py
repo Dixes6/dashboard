@@ -48,9 +48,13 @@ def test_seed_demo_creates_data_with_demo_mode(monkeypatch):
         async with async_test_session_maker() as db:
             assert await has_business_data(db) is True
 
-            # Проверка количества клиентов и услуг
+            # Проверка количества клиентов (включая клиентов без номера) и услуг
             clients_count = (await db.execute(select(func.count(Client.id)))).scalar_one()
-            assert clients_count == 25
+            assert clients_count == 27
+            no_phone_count = (
+                await db.execute(select(func.count(Client.id)).where(Client.phone.is_(None)))
+            ).scalar_one()
+            assert no_phone_count == 2
 
             services_count = (await db.execute(select(func.count(Service.id)))).scalar_one()
             assert services_count == 8

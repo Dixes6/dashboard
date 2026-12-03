@@ -397,11 +397,11 @@ const AppointmentDetailInner: React.FC<{
               <h3 className="text-lg font-extrabold text-text font-sans truncate">
                 {appointment.client.name}
               </h3>
-              {appointment.client.phone && (
+              {appointment.client.phone ? (
                 <p className="text-sm text-muted">
                   {formatPhone(appointment.client.phone)}
                 </p>
-              )}
+              ) : null}
             </div>
 
             <button
@@ -416,7 +416,7 @@ const AppointmentDetailInner: React.FC<{
           </div>
 
           {/* 6. Быстрые действия с клиентом: WhatsApp и Позвонить */}
-          {phoneDigits && (
+          {phoneDigits ? (
             <div className="flex items-center gap-2">
               <a
                 href={`https://wa.me/${phoneDigits}`}
@@ -436,7 +436,7 @@ const AppointmentDetailInner: React.FC<{
                 <span>Позвонить</span>
               </a>
             </div>
-          )}
+          ) : null}
 
           {/* 1. Статус: четыре кнопки-переключателя в ряд */}
           <div className="space-y-1">

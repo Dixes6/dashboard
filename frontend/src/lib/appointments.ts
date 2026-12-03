@@ -48,6 +48,39 @@ export function computeEnd(date: string, startTime: string, totalMinutes: number
 /**
  * Возвращает строку, содержащую только цифры.
  */
-export function digitsOnly(str: string): string {
-  return str.replace(/\D/g, '')
+export function digitsOnly(str: string | null | undefined): string {
+  return (str ?? '').replace(/\D/g, '')
+}
+
+/**
+ * Разбирает строку поиска клиента на имя и телефон при переходе к созданию нового клиента:
+ * - цифры (и телефонные символы) -> phone;
+ * - буквы -> name.
+ */
+export function splitClientSearchInput(raw: string): { name: string; phone: string } {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return { name: '', phone: '' }
+  }
+
+  const digits = digitsOnly(trimmed)
+  const hasLetters = /[a-zA-Zа-яА-ЯёЁ]/.test(trimmed)
+
+  if (!hasLetters && digits.length > 0) {
+    return { name: '', phone: trimmed }
+  }
+
+  if (hasLetters && digits.length > 0) {
+    const phoneMatch = trimmed.match(/[+\d][\d\s()-]*/)
+    const extractedPhone = phoneMatch ? phoneMatch[0].trim() : digits
+    const extractedName = (phoneMatch
+      ? trimmed.replace(phoneMatch[0], ' ')
+      : trimmed.replace(/\d+/g, ' ')
+    )
+      .replace(/\s+/g, ' ')
+      .trim()
+    return { name: extractedName, phone: extractedPhone }
+  }
+
+  return { name: trimmed, phone: '' }
 }

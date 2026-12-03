@@ -437,7 +437,7 @@ export interface components {
             /** Name */
             name: string;
             /** Phone */
-            phone: string;
+            phone: string | null;
         };
         /** AppointmentCreate */
         AppointmentCreate: {
@@ -603,7 +603,7 @@ export interface components {
              * Phone
              * @description Номер телефона клиента
              */
-            phone: string;
+            phone?: string | null;
             /**
              * Notes
              * @description Заметки о клиенте
@@ -628,7 +628,7 @@ export interface components {
             /** Name */
             name: string;
             /** Phone */
-            phone: string;
+            phone: string | null;
             /** Notes */
             notes: string | null;
             /**
@@ -809,7 +809,7 @@ export interface components {
             /** Name */
             name: string;
             /** Phone */
-            phone: string;
+            phone?: string | null;
         };
         /** LoginRequest */
         LoginRequest: {

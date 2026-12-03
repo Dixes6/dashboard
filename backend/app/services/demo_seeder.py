@@ -149,7 +149,7 @@ async def seed_demo_data(db: AsyncSession) -> dict[str, int]:
     for s_data in services_to_create:
         created_services.append(await create_service(db, s_data))
 
-    # 2. Создание 25 клиентов с русскими именами и вымышленными номерами
+    # 2. Создание 27 клиентов с русскими именами (часть без номера телефона)
     clients_to_create = [
         ClientCreate(
             name="Анна Смирнова",
@@ -236,6 +236,12 @@ async def seed_demo_data(db: AsyncSession) -> dict[str, int]:
         ClientCreate(name="Диана Соловьева", phone="+79991000023", notes="Зеленый чай без сахара"),
         ClientCreate(name="Евгения Борисова", phone="+79991000024", notes=None),
         ClientCreate(name="София Яковлева", phone="+79991000025", notes="Короткий мягкий квадрат"),
+        ClientCreate(name="Олеся Романова", phone=None, notes="Запись через знакомых, без номера"),
+        ClientCreate(
+            name="Тамара Белова",
+            phone=None,
+            notes="Предпочитает классический обрезной маникюр",
+        ),
     ]
 
     created_clients: list[dict] = []

@@ -125,14 +125,15 @@ async def list_clients_with_stats(
 
 
 async def create_client(db: AsyncSession, data: ClientCreate) -> dict[str, Any]:
-    # Проверка на дубликат среди не удалённых клиентов
-    dup_stmt = select(Client.id).where(
-        Client.phone == data.phone,
-        Client.deleted_at.is_(None),
-    )
-    dup_result = await db.execute(dup_stmt)
-    if dup_result.first():
-        raise ValueError("Клиент с таким номером телефона уже существует")
+    # Проверка на дубликат среди не удалённых клиентов (только для заполненного телефона)
+    if data.phone is not None:
+        dup_stmt = select(Client.id).where(
+            Client.phone == data.phone,
+            Client.deleted_at.is_(None),
+        )
+        dup_result = await db.execute(dup_stmt)
+        if dup_result.first():
+            raise ValueError("Клиент с таким номером телефона уже существует")
 
     client = Client(
         name=data.name,
@@ -166,16 +167,17 @@ async def update_client(
     if not client:
         return None
 
-    if data.phone is not None and data.phone != client.phone:
-        # Проверяем, нет ли другого активного клиента с таким номером
-        dup_stmt = select(Client.id).where(
-            Client.phone == data.phone,
-            Client.id != client_id,
-            Client.deleted_at.is_(None),
-        )
-        dup_result = await db.execute(dup_stmt)
-        if dup_result.first():
-            raise ValueError("Клиент с таким номером телефона уже существует")
+    if "phone" in data.model_fields_set and data.phone != client.phone:
+        if data.phone is not None:
+            # Проверяем, нет ли другого активного клиента с таким номером
+            dup_stmt = select(Client.id).where(
+                Client.phone == data.phone,
+                Client.id != client_id,
+                Client.deleted_at.is_(None),
+            )
+            dup_result = await db.execute(dup_stmt)
+            if dup_result.first():
+                raise ValueError("Клиент с таким номером телефона уже существует")
         client.phone = data.phone
 
     if data.name is not None:

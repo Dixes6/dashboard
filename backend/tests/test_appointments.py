@@ -432,6 +432,40 @@ def test_inline_client_find_existing(client: TestClient, test_user):
     assert data["client"]["name"] == "Существующий"
 
 
+def test_inline_client_create_without_phone_does_not_merge(client: TestClient, test_user):
+    _login(client, test_user)
+    svc = _create_service(client, duration=60)
+    _create_work_window(client, "2024-06-15")
+
+    res1 = client.post(
+        "/api/appointments",
+        json={
+            "client": {"name": "Гость 1", "phone": "   "},
+            "starts_at": "2024-06-15T10:00:00",
+            "service_ids": [svc["id"]],
+        },
+    )
+    assert res1.status_code == 201, res1.text
+    data1 = res1.json()
+    assert data1["client"]["name"] == "Гость 1"
+    assert data1["client"]["phone"] is None
+
+    res2 = client.post(
+        "/api/appointments",
+        json={
+            "client": {"name": "Гость 1", "phone": None},
+            "starts_at": "2024-06-15T12:00:00",
+            "service_ids": [svc["id"]],
+        },
+    )
+    assert res2.status_code == 201, res2.text
+    data2 = res2.json()
+    assert data2["client"]["name"] == "Гость 1"
+    assert data2["client"]["phone"] is None
+    # Разные клиенты без телефона не должны склеиваться в одного
+    assert data2["client"]["id"] != data1["client"]["id"]
+
+
 def test_soft_delete(client: TestClient, test_user):
     _login(client, test_user)
     svc = _create_service(client, duration=60)

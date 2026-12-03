@@ -49,6 +49,7 @@ interface AppointmentFormSheetProps {
 interface ValidationErrors {
   client?: string
   clientName?: string
+  clientPhone?: string
   services?: string
   date?: string
   time?: string
@@ -68,7 +69,6 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
   const isInitialPast = Boolean(selectedDate && selectedDate < today)
 
   const [client, setClient] = useState<SelectedClient | null>(null)
-  const [newClientName, setNewClientName] = useState('')
   const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([])
   const [date, setDate] = useState(selectedDate)
   const [time, setTime] = useState('10:00')
@@ -112,19 +112,21 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
 
   const validate = (): ValidationErrors => {
     const errors: ValidationErrors = {}
-    if (!client?.id) {
-      if (!client) {
-        errors.client = 'Выберите клиента или введите номер телефона'
-      } else {
-        const phoneDigits = digitsOnly(client.phone ?? '')
-        if (phoneDigits.length < 10) {
-          errors.client = client.name
-            ? 'Выберите клиента из списка или введите номер телефона'
-            : 'Введите номер телефона (минимум 10 цифр)'
-        } else if (!newClientName.trim()) {
-          errors.clientName = 'Введите имя нового клиента'
+    if (!client) {
+      errors.client = 'Выберите клиента или добавьте нового'
+    } else if (client.mode === 'new') {
+      if (!client.name.trim()) {
+        errors.clientName = 'Введите имя клиента'
+      }
+      const trimmedPhone = (client.phone ?? '').trim()
+      if (trimmedPhone) {
+        const phoneDigits = digitsOnly(trimmedPhone)
+        if (phoneDigits.length < 10 || phoneDigits.length > 11) {
+          errors.clientPhone = 'Введите корректный номер или оставьте поле пустым'
         }
       }
+    } else if (!client.id) {
+      errors.client = 'Выберите клиента из списка'
     }
     if (selectedServiceIds.length === 0) {
       errors.services = 'Выберите хотя бы одну услугу'
@@ -145,12 +147,13 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
       force,
     }
 
-    if (client?.id) {
+    if (client?.mode === 'existing' && client.id) {
       payload.client_id = client.id
-    } else {
+    } else if (client?.mode === 'new') {
+      const trimmedPhone = (client.phone ?? '').trim()
       payload.client = {
-        name: newClientName.trim(),
-        phone: digitsOnly(client?.phone ?? ''),
+        name: client.name.trim(),
+        phone: trimmedPhone ? trimmedPhone : null,
       }
     }
 
@@ -207,8 +210,6 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
   }
 
   const isLoading = createAppointment.isPending
-  const digits = digitsOnly(client?.phone ?? '')
-  const isNewClient = !client?.id && digits.length >= 10
   const titleDate = formatDate(date || selectedDate, 'd MMMM')
 
   return (
@@ -216,7 +217,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={`Новая запись, ${titleDate}`}
-      className="max-h-[92vh]"
+      className="max-h-[92dvh]"
     >
       {conflictDetail ? (
         <ConflictConfirm
@@ -232,11 +233,18 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
           {/* 1. Клиент */}
           <ClientPicker
             value={client}
-            onChange={setClient}
-            newClientName={newClientName}
-            onNewClientNameChange={setNewClientName}
+            onChange={(nextClient) => {
+              setClient(nextClient)
+              setValidationErrors((prev) => ({
+                ...prev,
+                client: undefined,
+                clientName: undefined,
+                clientPhone: undefined,
+              }))
+            }}
             error={validationErrors.client}
             nameError={validationErrors.clientName}
+            phoneError={validationErrors.clientPhone}
           />
 
           {/* 2. Услуги */}
@@ -334,15 +342,8 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
             />
           </div>
 
-          {isNewClient ? (
-            <div className="p-2.5 rounded-btn bg-primary-soft/40 border border-primary/20 text-xs text-primary-ink">
-              Будет создан новый клиент
-              {newClientName.trim() ? ` «${newClientName.trim()}»` : ''}
-            </div>
-          ) : null}
-
           {submitError ? (
-            <p className="text-xs text-danger font-medium">{submitError}</p>
+            <p className="text-sm text-danger font-medium">{submitError}</p>
           ) : null}
 
           <button

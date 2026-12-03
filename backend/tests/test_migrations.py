@@ -55,6 +55,8 @@ def test_migration_apply_and_rollback():
 
         client_indexes = {i["name"] for i in insp.get_indexes("clients")}
         assert "ix_clients_phone" in client_indexes
+        client_columns = {c["name"]: c for c in insp.get_columns("clients")}
+        assert client_columns["phone"]["nullable"] is True
 
         # 3. Откат назад (base)
         command.downgrade(alembic_cfg, "base")

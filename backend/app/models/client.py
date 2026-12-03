@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, String, Text, func
+from sqlalchemy import CheckConstraint, DateTime, Index, Integer, String, Text, and_, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -11,7 +11,7 @@ class Client(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    phone: Mapped[str] = mapped_column(String(32), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -31,12 +31,15 @@ class Client(Base):
     )
 
     __table_args__ = (
-        CheckConstraint("phone ~ '^[0-9]+$'", name="chk_clients_phone_digits_only"),
+        CheckConstraint(
+            "phone IS NULL OR phone ~ '^[0-9]+$'",
+            name="chk_clients_phone_digits_only",
+        ),
         Index("ix_clients_phone", "phone", postgresql_ops={"phone": "text_pattern_ops"}),
         Index(
             "uq_clients_phone_active",
             "phone",
             unique=True,
-            postgresql_where=(deleted_at.is_(None)),
+            postgresql_where=and_(deleted_at.is_(None), phone.is_not(None)),
         ),
     )

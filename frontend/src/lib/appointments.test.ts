@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeTotals, computeEnd, digitsOnly } from './appointments'
+import { computeTotals, computeEnd, digitsOnly, splitClientSearchInput } from './appointments'
 
 describe('computeTotals', () => {
   it('возвращает нули для пустого списка', () => {
@@ -64,5 +64,41 @@ describe('digitsOnly', () => {
 
   it('только нецифровые символы → пустая строка', () => {
     expect(digitsOnly('abc-def')).toBe('')
+  })
+
+  it('null и undefined → пустая строка', () => {
+    expect(digitsOnly(null)).toBe('')
+    expect(digitsOnly(undefined)).toBe('')
+  })
+})
+
+describe('splitClientSearchInput', () => {
+  it('буквы переносит в имя', () => {
+    expect(splitClientSearchInput('  Анна Смирнова  ')).toEqual({
+      name: 'Анна Смирнова',
+      phone: '',
+    })
+  })
+
+  it('цифры и телефонные символы переносит в телефон', () => {
+    expect(splitClientSearchInput('+7 (912) 345')).toEqual({
+      name: '',
+      phone: '+7 (912) 345',
+    })
+    expect(splitClientSearchInput('89123456789')).toEqual({
+      name: '',
+      phone: '89123456789',
+    })
+  })
+
+  it('смешанный ввод раскладывает буквы в имя, цифры в телефон', () => {
+    expect(splitClientSearchInput('Анна 8912345')).toEqual({
+      name: 'Анна',
+      phone: '8912345',
+    })
+  })
+
+  it('пустая строка даёт пустые поля', () => {
+    expect(splitClientSearchInput('   ')).toEqual({ name: '', phone: '' })
   })
 })

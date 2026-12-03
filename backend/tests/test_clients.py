@@ -276,3 +276,90 @@ def test_client_search_excludes_deleted_client(client: TestClient, test_user):
     assert search_res.json()["total"] == 0
     assert len(search_res.json()["items"]) == 0
 
+
+def test_create_clients_without_phone_and_duplicate_names(client: TestClient, test_user):
+    """Клиентов можно создавать без телефона (None/""/пробелы), в т.ч. нескольких с одним именем."""
+    _login(client, test_user)
+
+    r1 = client.post("/api/clients", json={"name": "Анна"})
+    r2 = client.post("/api/clients", json={"name": "Анна", "phone": None})
+    r3 = client.post("/api/clients", json={"name": "Мария", "phone": ""})
+    r4 = client.post("/api/clients", json={"name": "Ольга", "phone": "   "})
+
+    for res in (r1, r2, r3, r4):
+        assert res.status_code == 201, res.text
+        assert res.json()["phone"] is None
+
+    # Две Анны без номера — это разные клиенты
+    assert r1.json()["id"] != r2.json()["id"]
+
+    # Поиск по имени находит обоих клиентов без телефона
+    search_res = client.get("/api/clients?q=анна")
+    assert search_res.status_code == 200
+    assert search_res.json()["total"] == 2
+
+    # Поиск по телефону не падает и не возвращает клиентов без номера
+    phone_res = client.get("/api/clients?phone=912")
+    assert phone_res.status_code == 200
+    assert phone_res.json()["total"] == 0
+
+
+def test_update_client_clear_and_preserve_phone(client: TestClient, test_user):
+    """Частичный PATCH без phone сохраняет номер, а пустой/null phone его очищает."""
+    _login(client, test_user)
+
+    res = client.post("/api/clients", json={"name": "Ирина", "phone": "+7 912 111-22-33"})
+    assert res.status_code == 201
+    cid = res.json()["id"]
+
+    # Обновляем только имя — телефон остаётся
+    patch_name = client.patch(f"/api/clients/{cid}", json={"name": "Ирина Новая"})
+    assert patch_name.status_code == 200
+    assert patch_name.json()["phone"] == "79121112233"
+
+    # Очищаем телефон пробелами -> становится None
+    patch_clear = client.patch(f"/api/clients/{cid}", json={"phone": "   "})
+    assert patch_clear.status_code == 200
+    assert patch_clear.json()["phone"] is None
+
+    # Другой клиент может теперь занять освобождённый номер
+    res_other = client.post("/api/clients", json={"name": "Света", "phone": "89121112233"})
+    assert res_other.status_code == 201
+
+    # Попытка вернуть занятый номер -> 409 на русском
+    patch_dup = client.patch(f"/api/clients/{cid}", json={"phone": "79121112233"})
+    assert patch_dup.status_code == 409
+    assert "уже существует" in patch_dup.json()["detail"]
+
+
+def test_client_without_phone_stats_and_search(client: TestClient, test_user):
+    """Статистика по визитам и поиск по имени работают для клиента без номера."""
+    _login(client, test_user)
+
+    res = client.post("/api/clients", json={"name": "Карина Безномерова", "phone": None})
+    assert res.status_code == 201
+    cid = res.json()["id"]
+
+    now = datetime.now(timezone.utc)
+    ends = now + timedelta(hours=1)
+    with psycopg.connect(sync_test_url, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO appointments
+                (client_id, starts_at, ends_at, status, source, list_price,
+                 final_price, price_overridden)
+                VALUES (%s, %s, %s, 'completed', 'manual', 2000, 2200, true)
+                """,
+                (cid, now, ends),
+            )
+
+    found = client.get("/api/clients?q=карина")
+    assert found.status_code == 200
+    items = found.json()["items"]
+    assert len(items) == 1
+    assert items[0]["id"] == cid
+    assert items[0]["phone"] is None
+    assert items[0]["visits_count"] == 1
+    assert items[0]["total_earned"] == 2200
+

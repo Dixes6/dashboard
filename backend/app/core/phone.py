@@ -33,6 +33,21 @@ def normalize_phone(raw_phone: str) -> str:
     return digits
 
 
+def normalize_optional_phone(raw_phone: str | None) -> str | None:
+    """
+    Нормализует опциональный номер телефона:
+    - None, пустая строка и строка из пробелов -> None;
+    - непустая строка нормализуется через normalize_phone.
+    """
+    if raw_phone is None:
+        return None
+    if not isinstance(raw_phone, str):
+        raise ValueError("Номер телефона должен быть строкой")
+    if not raw_phone.strip():
+        return None
+    return normalize_phone(raw_phone)
+
+
 def prepare_phone_prefix_search(raw_query: str) -> str:
     """
     Подготавливает шаблон префикса для поиска по началу номера.

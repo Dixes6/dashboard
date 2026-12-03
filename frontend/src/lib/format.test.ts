@@ -63,9 +63,11 @@ describe('formatPhone', () => {
     expect(formatPhone('9123456789')).toBe('+7 (912) 345-67-89')
   })
 
-  it('returns invalid strings as is', () => {
+  it('returns invalid strings and empty values as is / empty', () => {
     expect(formatPhone('12345')).toBe('12345')
     expect(formatPhone('')).toBe('')
+    expect(formatPhone(null)).toBe('')
+    expect(formatPhone(undefined)).toBe('')
   })
 })
 

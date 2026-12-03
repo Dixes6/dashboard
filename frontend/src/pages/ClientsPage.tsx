@@ -130,12 +130,6 @@ export const ClientsPage: React.FC = () => {
       isValid = false
     }
 
-    const trimmedPhone = phone.trim()
-    if (!trimmedPhone) {
-      setPhoneError('Номер телефона не может быть пустым')
-      isValid = false
-    }
-
     return isValid
   }
 
@@ -144,7 +138,7 @@ export const ClientsPage: React.FC = () => {
     if (!validateForm()) return
 
     const trimmedName = name.trim()
-    const rawPhone = phone.trim()
+    const rawPhone = phone.trim() ? phone.trim() : null
     const trimmedNotes = notes.trim() ? notes.trim() : null
 
     try {
@@ -208,7 +202,7 @@ export const ClientsPage: React.FC = () => {
     updateClientMutation.isPending ||
     deleteClientMutation.isPending
 
-  const editingPhoneDigits = editingClient ? editingClient.phone.replace(/\D/g, '') : ''
+  const editingPhoneDigits = (editingClient?.phone ?? '').replace(/\D/g, '')
 
   return (
     <div className="flex-1 flex flex-col gap-4 pb-6 font-sans">
@@ -303,7 +297,7 @@ export const ClientsPage: React.FC = () => {
       ) : (
         <div className="flex flex-col gap-2.5" role="list" aria-label="Список клиентов">
           {clients.map((client) => {
-            const digitsOnly = client.phone.replace(/\D/g, '')
+            const digitsOnly = (client.phone ?? '').replace(/\D/g, '')
             const waUrl = `https://wa.me/${digitsOnly}`
             const telUrl = `tel:+${digitsOnly}`
 
@@ -319,10 +313,12 @@ export const ClientsPage: React.FC = () => {
                   <h3 className="text-base font-semibold text-text truncate">
                     {client.name}
                   </h3>
-                  <div className="text-xs text-muted mt-0.5 font-medium">
-                    {formatPhone(client.phone)}
-                  </div>
-                  <div className="text-xs text-muted/80 mt-1.5 flex items-center gap-2 flex-wrap">
+                  {client.phone ? (
+                    <div className="text-sm text-muted mt-0.5 font-medium">
+                      {formatPhone(client.phone)}
+                    </div>
+                  ) : null}
+                  <div className="text-sm text-muted/80 mt-1 flex items-center gap-2 flex-wrap">
                     <span>Визитов: {client.visits_count}</span>
                     <span className="text-border">•</span>
                     <span className="font-semibold text-text">
@@ -332,30 +328,32 @@ export const ClientsPage: React.FC = () => {
                 </div>
 
                 {/* Right: Quick actions (WhatsApp, Phone) >= 44px */}
-                <div
-                  className="flex items-center gap-1 shrink-0"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <a
-                    href={waUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Написать ${client.name} в WhatsApp`}
-                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-success hover:bg-success/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
+                {digitsOnly ? (
+                  <div
+                    className="flex items-center gap-1 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <MessageCircle className="w-5 h-5" />
-                  </a>
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Написать ${client.name} в WhatsApp`}
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-success hover:bg-success/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
+                    >
+                      <MessageCircle className="w-5 h-5" />
+                    </a>
 
-                  <a
-                    href={telUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Позвонить ${client.name}`}
-                    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-primary hover:bg-primary-soft transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    <Phone className="w-5 h-5" />
-                  </a>
-                </div>
+                    <a
+                      href={telUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Позвонить ${client.name}`}
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-primary hover:bg-primary-soft transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <Phone className="w-5 h-5" />
+                    </a>
+                  </div>
+                ) : null}
               </div>
             )
           })}
@@ -401,18 +399,22 @@ export const ClientsPage: React.FC = () => {
             required
           />
 
-          <Input
-            label="Телефон"
-            type="tel"
-            placeholder="+7 (999) 000-00-00"
-            value={phone}
-            onChange={(e) => {
-              setPhone(e.target.value)
-              if (phoneError) setPhoneError(null)
-            }}
-            error={phoneError || undefined}
-            required
-          />
+          <div className="w-full flex flex-col gap-1.5">
+            <label htmlFor="client-phone-input" className="text-sm font-medium text-text">
+              Телефон <span className="text-muted font-normal">(необязательно)</span>
+            </label>
+            <Input
+              id="client-phone-input"
+              type="tel"
+              placeholder="+7 (999) 000-00-00"
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value)
+                if (phoneError) setPhoneError(null)
+              }}
+              error={phoneError || undefined}
+            />
+          </div>
 
           {/* Multiline Notes */}
           <div className="w-full flex flex-col gap-1.5">
@@ -434,13 +436,13 @@ export const ClientsPage: React.FC = () => {
           </div>
 
           {/* Contact quick actions inside edit modal */}
-          {editingClient && (
+          {editingClient && editingPhoneDigits ? (
             <div className="flex items-center gap-2 pt-1">
               <a
                 href={`https://wa.me/${editingPhoneDigits}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 min-h-[44px] h-11 px-3 rounded-btn border border-success/30 bg-success/10 text-success text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 hover:bg-success/20 transition-colors"
+                className="flex-1 min-h-[44px] h-11 px-3 rounded-btn border border-success/30 bg-success/10 text-success text-sm font-semibold flex items-center justify-center gap-2 hover:bg-success/20 transition-colors"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" />
                 <span>WhatsApp</span>
@@ -450,13 +452,13 @@ export const ClientsPage: React.FC = () => {
                 href={`tel:+${editingPhoneDigits}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 min-h-[44px] h-11 px-3 rounded-btn border border-primary/30 bg-primary-soft text-primary text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 hover:bg-border/60 transition-colors"
+                className="flex-1 min-h-[44px] h-11 px-3 rounded-btn border border-primary/30 bg-primary-soft text-primary text-sm font-semibold flex items-center justify-center gap-2 hover:bg-border/60 transition-colors"
               >
                 <Phone className="w-4 h-4 shrink-0" />
                 <span>Позвонить</span>
               </a>
             </div>
-          )}
+          ) : null}
 
           {generalError ? (
             <div

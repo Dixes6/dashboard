@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.phone import normalize_phone
+from app.core.phone import normalize_optional_phone
 from app.core.time_utils import (
     appointment_fits_in_windows,
     check_appointment_overlap,
@@ -104,18 +104,19 @@ async def _resolve_client(
 
     # Inline client
     try:
-        normalized_phone = normalize_phone(inline_client.phone)
+        normalized_phone = normalize_optional_phone(inline_client.phone)
     except ValueError as e:
         raise ValueError(f"Некорректный номер телефона: {e}") from e
 
-    stmt = select(Client).where(
-        Client.phone == normalized_phone,
-        Client.deleted_at.is_(None),
-    )
-    result = await db.execute(stmt)
-    existing = result.scalar_one_or_none()
-    if existing:
-        return existing
+    if normalized_phone is not None:
+        stmt = select(Client).where(
+            Client.phone == normalized_phone,
+            Client.deleted_at.is_(None),
+        )
+        result = await db.execute(stmt)
+        existing = result.scalar_one_or_none()
+        if existing:
+            return existing
 
     new_client = Client(name=inline_client.name, phone=normalized_phone)
     db.add(new_client)

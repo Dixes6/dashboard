@@ -18,7 +18,7 @@ export function formatMoney(amount: number): string {
 /**
  * Форматирует номер телефона в формат +7 (XXX) XXX-XX-XX
  */
-export function formatPhone(phone: string): string {
+export function formatPhone(phone: string | null | undefined): string {
   if (!phone) return ''
   const digits = phone.replace(/\D/g, '')
 

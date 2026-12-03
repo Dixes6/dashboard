@@ -2,12 +2,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.core.phone import normalize_phone
+from app.core.phone import normalize_optional_phone
 
 
 class ClientCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200, description="Имя клиента")
-    phone: str = Field(..., description="Номер телефона клиента")
+    phone: str | None = Field(default=None, description="Номер телефона клиента")
     notes: str | None = Field(default=None, max_length=2000, description="Заметки о клиенте")
 
     @field_validator("name")
@@ -20,8 +20,8 @@ class ClientCreate(BaseModel):
 
     @field_validator("phone")
     @classmethod
-    def validate_phone(cls, value: str) -> str:
-        return normalize_phone(value)
+    def validate_phone(cls, value: str | None) -> str | None:
+        return normalize_optional_phone(value)
 
 
 class ClientUpdate(BaseModel):
@@ -42,15 +42,13 @@ class ClientUpdate(BaseModel):
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, value: str | None) -> str | None:
-        if value is not None:
-            return normalize_phone(value)
-        return value
+        return normalize_optional_phone(value)
 
 
 class ClientResponse(BaseModel):
     id: int
     name: str
-    phone: str
+    phone: str | None
     notes: str | None
     visits_count: int = 0
     total_earned: int = 0

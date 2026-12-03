@@ -3,6 +3,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.phone import normalize_optional_phone
 from app.models.appointment import AppointmentSource, AppointmentStatus
 
 
@@ -24,7 +25,7 @@ def _validate_starts_at_bounds(v: datetime | None) -> datetime | None:
 
 class InlineClientCreate(BaseModel):
     name: str = Field(..., max_length=200)
-    phone: str = Field(..., max_length=32)
+    phone: str | None = Field(default=None, max_length=32)
 
     @field_validator("name")
     @classmethod
@@ -33,6 +34,11 @@ class InlineClientCreate(BaseModel):
         if not stripped:
             raise ValueError("Имя клиента не может быть пустым")
         return stripped
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str | None) -> str | None:
+        return normalize_optional_phone(v)
 
 
 class AppointmentServiceSnapshot(BaseModel):
@@ -91,7 +97,7 @@ class AppointmentUpdate(BaseModel):
 class AppointmentClientInfo(BaseModel):
     id: int
     name: str
-    phone: str
+    phone: str | None
 
 
 class AppointmentServiceInfo(BaseModel):
