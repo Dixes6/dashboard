@@ -1,9 +1,10 @@
 import React, { useState, useId } from 'react'
-import { ChevronUp, ChevronDown, Sparkles } from 'lucide-react'
+import { ChevronUp, ChevronDown, Sparkles, Image as ImageIcon } from 'lucide-react'
 import { useServices, useCreateService, useUpdateService } from '../api'
 import type { ServiceResponse } from '../api'
 import { ApiError } from '../api/client'
 import { Button, Input, Card, Spinner, EmptyState, BottomSheet, useToast } from '../components/ui'
+import { PriceListSheet } from '../components/services/PriceListSheet'
 import { formatMoney, formatDuration } from '../lib'
 
 const QUICK_DURATIONS = [30, 45, 60, 90, 120]
@@ -20,6 +21,7 @@ export const ServicesPage: React.FC = () => {
 
   // BottomSheet modal state
   const [isSheetOpen, setSheetOpen] = useState(false)
+  const [isPriceSheetOpen, setPriceSheetOpen] = useState(false)
   const [editingService, setEditingService] = useState<ServiceResponse | null>(null)
 
   // Form states
@@ -240,15 +242,29 @@ export const ServicesPage: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col gap-5 pb-6">
       {/* Header section */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <h2 className="text-2xl font-heading font-semibold text-text">Услуги</h2>
-        <Button
-          variant="primary"
-          onClick={handleOpenCreate}
-          className="min-h-[44px] h-11 px-3.5 sm:px-4 text-sm whitespace-nowrap"
-        >
-          <span>Добавить услугу</span>
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setPriceSheetOpen(true)}
+            className="min-h-[44px] h-11 px-3.5 text-sm whitespace-nowrap"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ImageIcon className="w-4 h-4 shrink-0" />
+              <span>Прайс-картинка</span>
+            </span>
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleOpenCreate}
+            className="min-h-[44px] h-11 px-3.5 sm:px-4 text-sm whitespace-nowrap"
+          >
+            <span>Добавить услугу</span>
+          </Button>
+        </div>
       </div>
 
       {/* Active services list */}
@@ -546,6 +562,12 @@ export const ServicesPage: React.FC = () => {
           </div>
         </form>
       </BottomSheet>
+
+      <PriceListSheet
+        isOpen={isPriceSheetOpen}
+        onClose={() => setPriceSheetOpen(false)}
+        services={activeServices}
+      />
     </div>
   )
 }
