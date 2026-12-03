@@ -22,6 +22,7 @@ from app.models.client import Client
 from app.models.service import Service
 from app.models.work_window import WorkWindow
 from app.schemas.appointment import AppointmentCreate, AppointmentUpdate
+from app.services.clients import DuplicateClientError, find_duplicate_clients
 from app.services.settings import get_or_create_settings
 
 APPOINTMENT_LOCK_KEY = 42_424_242
@@ -93,6 +94,7 @@ async def _resolve_client(
     db: AsyncSession,
     client_id: int | None,
     inline_client: Any,
+    confirm_duplicate: bool = False,
 ) -> Client:
     if client_id is not None:
         stmt = select(Client).where(Client.id == client_id, Client.deleted_at.is_(None))
@@ -102,21 +104,16 @@ async def _resolve_client(
             raise ValueError(f"Клиент с id={client_id} не найден")
         return client
 
-    # Inline client
+    # Inline client — всегда создаёт нового клиента (с подтверждением при совпадениях)
     try:
         normalized_phone = normalize_optional_phone(inline_client.phone)
     except ValueError as e:
         raise ValueError(f"Некорректный номер телефона: {e}") from e
 
-    if normalized_phone is not None:
-        stmt = select(Client).where(
-            Client.phone == normalized_phone,
-            Client.deleted_at.is_(None),
-        )
-        result = await db.execute(stmt)
-        existing = result.scalar_one_or_none()
-        if existing:
-            return existing
+    if not confirm_duplicate:
+        matches = await find_duplicate_clients(db, inline_client.name, normalized_phone)
+        if matches:
+            raise DuplicateClientError(matches)
 
     new_client = Client(name=inline_client.name, phone=normalized_phone)
     db.add(new_client)
@@ -215,7 +212,12 @@ async def create_appointment(
     settings_obj = await get_or_create_settings(db)
     tz_name = settings_obj.timezone
 
-    client = await _resolve_client(db, data.client_id, data.client)
+    client = await _resolve_client(
+        db,
+        data.client_id,
+        data.client,
+        confirm_duplicate=data.confirm_duplicate,
+    )
     services = await _load_services_ordered(db, data.service_ids)
 
     appt_status = data.status or AppointmentStatus.SCHEDULED
@@ -248,6 +250,7 @@ async def create_appointment(
     )
 
     if warnings and not data.force:
+        await db.rollback()
         raise NeedsConfirmationError(warnings, overlapping_ids)
 
     appointment = Appointment(

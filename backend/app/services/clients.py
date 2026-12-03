@@ -1,13 +1,71 @@
 from typing import Any
 
-from sqlalchemy import case, func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.phone import prepare_phone_prefix_search
+from app.core.phone import normalize_optional_phone, prepare_phone_prefix_search
 from app.models.appointment import Appointment, AppointmentStatus
 from app.models.client import Client
 from app.schemas.client import ClientCreate, ClientUpdate
+
+
+class DuplicateClientError(Exception):
+    """Исключение при обнаружении активных клиентов с таким же именем или телефоном."""
+
+    def __init__(self, matches: list[dict[str, Any]]):
+        self.matches = matches
+        super().__init__("Обнаружены клиенты с таким же именем или телефоном")
+
+
+async def find_duplicate_clients(
+    db: AsyncSession,
+    name: str,
+    phone: str | None,
+) -> list[dict[str, Any]]:
+    """
+    Ищет среди активных (deleted_at IS NULL) клиентов точные совпадения:
+    - по имени: без учёта регистра и крайних пробелов;
+    - по телефону: по нормализованному номеру (если телефон задан).
+    """
+    norm_name = name.strip().lower()
+    norm_phone = normalize_optional_phone(phone)
+
+    name_cond = func.lower(func.btrim(Client.name)) == norm_name
+    if norm_phone is not None:
+        match_cond = or_(name_cond, Client.phone == norm_phone)
+    else:
+        match_cond = name_cond
+
+    stmt = (
+        select(Client)
+        .where(
+            Client.deleted_at.is_(None),
+            match_cond,
+        )
+        .order_by(Client.name.asc(), Client.id.asc())
+    )
+    result = await db.execute(stmt)
+    rows = result.scalars().all()
+
+    matches: list[dict[str, Any]] = []
+    for existing in rows:
+        name_matched = existing.name.strip().lower() == norm_name
+        phone_matched = norm_phone is not None and existing.phone == norm_phone
+        if name_matched and phone_matched:
+            matched_by = "both"
+        elif phone_matched:
+            matched_by = "phone"
+        else:
+            matched_by = "name"
+        matches.append(
+            {
+                "id": existing.id,
+                "name": existing.name,
+                "phone": existing.phone,
+                "matched_by": matched_by,
+            }
+        )
+    return matches
 
 
 def escape_like(text: str) -> str:
@@ -125,15 +183,10 @@ async def list_clients_with_stats(
 
 
 async def create_client(db: AsyncSession, data: ClientCreate) -> dict[str, Any]:
-    # Проверка на дубликат среди не удалённых клиентов (только для заполненного телефона)
-    if data.phone is not None:
-        dup_stmt = select(Client.id).where(
-            Client.phone == data.phone,
-            Client.deleted_at.is_(None),
-        )
-        dup_result = await db.execute(dup_stmt)
-        if dup_result.first():
-            raise ValueError("Клиент с таким номером телефона уже существует")
+    if not data.confirm_duplicate:
+        matches = await find_duplicate_clients(db, data.name, data.phone)
+        if matches:
+            raise DuplicateClientError(matches)
 
     client = Client(
         name=data.name,
@@ -141,12 +194,8 @@ async def create_client(db: AsyncSession, data: ClientCreate) -> dict[str, Any]:
         notes=data.notes,
     )
     db.add(client)
-    try:
-        await db.commit()
-        await db.refresh(client)
-    except IntegrityError as exc:
-        await db.rollback()
-        raise ValueError("Клиент с таким номером телефона уже существует") from exc
+    await db.commit()
+    await db.refresh(client)
 
     return {
         "id": client.id,
@@ -167,17 +216,7 @@ async def update_client(
     if not client:
         return None
 
-    if "phone" in data.model_fields_set and data.phone != client.phone:
-        if data.phone is not None:
-            # Проверяем, нет ли другого активного клиента с таким номером
-            dup_stmt = select(Client.id).where(
-                Client.phone == data.phone,
-                Client.id != client_id,
-                Client.deleted_at.is_(None),
-            )
-            dup_result = await db.execute(dup_stmt)
-            if dup_result.first():
-                raise ValueError("Клиент с таким номером телефона уже существует")
+    if "phone" in data.model_fields_set:
         client.phone = data.phone
 
     if data.name is not None:
@@ -185,11 +224,7 @@ async def update_client(
     if data.notes is not None:
         client.notes = data.notes
 
-    try:
-        await db.commit()
-    except IntegrityError as exc:
-        await db.rollback()
-        raise ValueError("Клиент с таким номером телефона уже существует") from exc
+    await db.commit()
     return await get_client_with_stats(db, client_id)
 
 

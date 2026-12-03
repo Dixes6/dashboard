@@ -1,12 +1,14 @@
 export class ApiError extends Error {
   status: number
   detail: string
+  rawDetail?: unknown
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, rawDetail?: unknown) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
+    this.rawDetail = rawDetail
   }
 }
 
@@ -65,9 +67,11 @@ export async function apiClient<T>(
 
   if (!response.ok) {
     let detail = 'Произошла ошибка при выполнении запроса'
+    let rawDetail: unknown = undefined
 
     if (responseData && typeof responseData === 'object') {
       const dataObj = responseData as Record<string, unknown>
+      rawDetail = dataObj.detail
       if (typeof dataObj.detail === 'string') {
         detail = dataObj.detail
       } else if (Array.isArray(dataObj.detail)) {
@@ -95,7 +99,7 @@ export async function apiClient<T>(
       }
     }
 
-    throw new ApiError(response.status, detail)
+    throw new ApiError(response.status, detail, rawDetail)
   }
 
   return responseData as T

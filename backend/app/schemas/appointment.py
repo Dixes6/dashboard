@@ -60,6 +60,7 @@ class AppointmentCreate(BaseModel):
     final_price: Optional[int] = Field(default=None, ge=0, le=10_000_000)
     status: Optional[AppointmentStatus] = None
     force: bool = False
+    confirm_duplicate: bool = False
 
     @field_validator("starts_at")
     @classmethod

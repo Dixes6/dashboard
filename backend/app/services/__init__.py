@@ -9,8 +9,10 @@ from app.services.appointments import (
 )
 from app.services.auth import authenticate_user, create_owner, get_owner
 from app.services.clients import (
+    DuplicateClientError,
     create_client,
     delete_client,
+    find_duplicate_clients,
     get_client_by_id,
     get_client_with_stats,
     list_clients_with_stats,
@@ -57,6 +59,8 @@ __all__ = [
     "get_service",
     "create_service",
     "update_service",
+    "DuplicateClientError",
+    "find_duplicate_clients",
     "get_client_by_id",
     "get_client_with_stats",
     "list_clients_with_stats",

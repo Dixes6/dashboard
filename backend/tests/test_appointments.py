@@ -407,7 +407,7 @@ def test_inline_client_create(client: TestClient, test_user):
     assert any(c["phone"] == "79111234567" for c in clients_res.json()["items"])
 
 
-def test_inline_client_find_existing(client: TestClient, test_user):
+def test_inline_client_duplicate_warning_and_confirm(client: TestClient, test_user):
     _login(client, test_user)
     svc = _create_service(client, duration=60)
     _create_work_window(client, "2024-06-15")
@@ -416,20 +416,40 @@ def test_inline_client_find_existing(client: TestClient, test_user):
     existing_cl = _create_client_via_api(client, name="Существующий", phone="79222333444")
     existing_id = existing_cl["id"]
 
-    # Create appointment with same phone via inline client
-    res = client.post(
+    # Inline client with matching phone (different format) without confirmation -> 409
+    res_warn = client.post(
         "/api/appointments",
         json={
-            "client": {"name": "Другое Имя", "phone": "79222333444"},
+            "client": {"name": "Другое Имя", "phone": "8 (922) 233-34-44"},
             "starts_at": "2024-06-15T10:00:00",
             "service_ids": [svc["id"]],
         },
     )
-    assert res.status_code == 201, res.text
-    data = res.json()
-    # Should link to existing client
-    assert data["client"]["id"] == existing_id
-    assert data["client"]["name"] == "Существующий"
+    assert res_warn.status_code == 409
+    detail = res_warn.json()["detail"]
+    assert detail["code"] == "duplicate_client"
+    assert detail["matches"][0]["id"] == existing_id
+    assert detail["matches"][0]["matched_by"] == "phone"
+
+    # Neither client nor appointment should be created on 409
+    assert len(client.get("/api/clients").json()["items"]) == 1
+    assert len(client.get("/api/appointments").json()) == 0
+
+    # With confirm_duplicate=True creates a NEW client and appointment
+    res_ok = client.post(
+        "/api/appointments",
+        json={
+            "client": {"name": "Другое Имя", "phone": "8 (922) 233-34-44"},
+            "starts_at": "2024-06-15T10:00:00",
+            "service_ids": [svc["id"]],
+            "confirm_duplicate": True,
+        },
+    )
+    assert res_ok.status_code == 201, res_ok.text
+    data = res_ok.json()
+    assert data["client"]["id"] != existing_id
+    assert data["client"]["name"] == "Другое Имя"
+    assert data["client"]["phone"] == "79222333444"
 
 
 def test_inline_client_create_without_phone_does_not_merge(client: TestClient, test_user):
@@ -450,20 +470,101 @@ def test_inline_client_create_without_phone_does_not_merge(client: TestClient, t
     assert data1["client"]["name"] == "Гость 1"
     assert data1["client"]["phone"] is None
 
+    # Без confirm_duplicate вернёт 409 по совпадению имени
+    res2_warn = client.post(
+        "/api/appointments",
+        json={
+            "client": {"name": "гость 1", "phone": None},
+            "starts_at": "2024-06-15T12:00:00",
+            "service_ids": [svc["id"]],
+        },
+    )
+    assert res2_warn.status_code == 409
+    assert res2_warn.json()["detail"]["code"] == "duplicate_client"
+
+    # С подтверждением создаёт отдельного второго клиента без слияния
     res2 = client.post(
         "/api/appointments",
         json={
             "client": {"name": "Гость 1", "phone": None},
             "starts_at": "2024-06-15T12:00:00",
             "service_ids": [svc["id"]],
+            "confirm_duplicate": True,
         },
     )
     assert res2.status_code == 201, res2.text
     data2 = res2.json()
     assert data2["client"]["name"] == "Гость 1"
     assert data2["client"]["phone"] is None
-    # Разные клиенты без телефона не должны склеиваться в одного
     assert data2["client"]["id"] != data1["client"]["id"]
+
+
+def test_appointment_sequential_confirmations_duplicate_and_schedule(
+    client: TestClient, test_user
+):
+    """Если срабатывают и дубль клиента, и вне графика/пересечение, они идут по очереди."""
+    _login(client, test_user)
+    svc = _create_service(client, duration=60)
+    existing = _create_client_via_api(client, name="Алина", phone="79061234567")
+
+    # 1. Без подтверждений -> сначала 409 duplicate_client, ничего не создано
+    r1 = client.post(
+        "/api/appointments",
+        json={
+            "client": {"name": "Алина", "phone": "89061234567"},
+            "starts_at": "2024-06-15T10:00:00",
+            "service_ids": [svc["id"]],
+        },
+    )
+    assert r1.status_code == 409
+    assert r1.json()["detail"]["code"] == "duplicate_client"
+    assert len(client.get("/api/clients").json()["items"]) == 1
+    assert len(client.get("/api/appointments").json()) == 0
+
+    # 2. Подтвердили дубль клиента, но время вне рабочих окон -> 409 needs_confirmation,
+    #    и новый клиент всё ещё НЕ должен появиться в базе!
+    r2 = client.post(
+        "/api/appointments",
+        json={
+            "client": {"name": "Алина", "phone": "89061234567"},
+            "starts_at": "2024-06-15T10:00:00",
+            "service_ids": [svc["id"]],
+            "confirm_duplicate": True,
+            "force": False,
+        },
+    )
+    assert r2.status_code == 409
+    assert r2.json()["detail"]["code"] == "needs_confirmation"
+    assert len(client.get("/api/clients").json()["items"]) == 1
+    assert len(client.get("/api/appointments").json()) == 0
+
+    # 3. Подтвердили оба -> 201, созданы и второй клиент, и запись
+    r3 = client.post(
+        "/api/appointments",
+        json={
+            "client": {"name": "Алина", "phone": "89061234567"},
+            "starts_at": "2024-06-15T10:00:00",
+            "service_ids": [svc["id"]],
+            "confirm_duplicate": True,
+            "force": True,
+        },
+    )
+    assert r3.status_code == 201, r3.text
+    assert r3.json()["client"]["id"] != existing["id"]
+    assert len(client.get("/api/clients").json()["items"]) == 2
+    assert len(client.get("/api/appointments").json()) == 1
+
+    # 4. При выборе существующего client_id проверка дублей не срабатывает
+    r4 = client.post(
+        "/api/appointments",
+        json={
+            "client_id": existing["id"],
+            "starts_at": "2024-06-15T12:00:00",
+            "service_ids": [svc["id"]],
+            "force": True,
+        },
+    )
+    assert r4.status_code == 201, r4.text
 
 
 def test_soft_delete(client: TestClient, test_user):

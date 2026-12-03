@@ -5,11 +5,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from app.core.config import Settings
 from app.core.security import hash_password, verify_password
-from app.schemas.client import ClientCreate, ClientUpdate
-from app.services.clients import create_client, update_client
+from app.schemas.client import ClientCreate
+from app.services.clients import create_client
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy.exc import IntegrityError
 
 from tests.conftest import _login
 
@@ -205,47 +204,38 @@ def test_work_windows_bulk_validation(client: TestClient, test_user):
 
 
 @pytest.mark.anyio
-async def test_client_integrity_error_returns_409():
-    """Проверяет перехват IntegrityError на уникальном индексе телефона в services/clients.py."""
+async def test_client_duplicate_raises_error_before_commit():
+    """Проверяет выброс DuplicateClientError до сохранения при совпадении имени/телефона."""
     from unittest.mock import MagicMock
+
+    from app.services.clients import DuplicateClientError
 
     mock_db = AsyncMock()
     mock_db.add = MagicMock()
-    # Имитируем, что предварительный поиск не нашёл дубликат (синхронный first())
-    mock_result = MagicMock()
-    mock_result.first.return_value = None
-    mock_db.execute.return_value = mock_result
-    # При db.commit() база выбрасывает IntegrityError (гонка/уникальный индекс)
-    mock_db.commit.side_effect = IntegrityError(
-        "uq_clients_phone_active", params=None, orig=Exception()
-    )
+    existing_client = MagicMock()
+    existing_client.id = 10
+    existing_client.name = "Анна"
+    existing_client.phone = "79991112233"
 
-    # create_client
-    with pytest.raises(ValueError) as exc_info:
+    mock_scalars = MagicMock()
+    mock_scalars.all.return_value = [existing_client]
+    mock_result = MagicMock()
+    mock_result.scalars.return_value = mock_scalars
+    mock_db.execute.return_value = mock_result
+
+    with pytest.raises(DuplicateClientError) as exc_info:
         await create_client(
             mock_db,
             ClientCreate(name="Анна", phone="79991112233"),
         )
-    assert "уже существует" in str(exc_info.value)
-    mock_db.rollback.assert_awaited()
-
-    # update_client
-    mock_db.rollback.reset_mock()
-    with patch("app.services.clients.get_client_by_id") as mock_get:
-        mock_client = MagicMock()
-        mock_client.phone = "79990000000"
-        mock_get.return_value = mock_client
-        with pytest.raises(ValueError) as exc_info2:
-            await update_client(
-                mock_db,
-                1,
-                ClientUpdate(phone="79991112233"),
-            )
-        assert "уже существует" in str(exc_info2.value)
-        mock_db.rollback.assert_awaited()
+    assert len(exc_info.value.matches) == 1
+    assert exc_info.value.matches[0]["matched_by"] == "both"
+    mock_db.commit.assert_not_awaited()
 
 
-def test_client_phone_conflict_api_returns_409(client: TestClient, test_user):
+def test_client_phone_duplicate_api_returns_409_and_allows_confirm(
+    client: TestClient, test_user
+):
     _login(client, test_user)
 
     # Создаём первого клиента
@@ -255,10 +245,17 @@ def test_client_phone_conflict_api_returns_409(client: TestClient, test_user):
     )
     assert res1.status_code == 201
 
-    # Попытка создать второго с тем же номером -> 409
+    # Попытка создать второго с тем же номером без подтверждения -> 409 duplicate_client
     res2 = client.post(
         "/api/clients",
         json={"name": "Клиент 2", "phone": "79887776655"},
     )
     assert res2.status_code == 409
-    assert "уже существует" in res2.json()["detail"]
+    assert res2.json()["detail"]["code"] == "duplicate_client"
+
+    # С confirm_duplicate=True создаётся успешно
+    res3 = client.post(
+        "/api/clients",
+        json={"name": "Клиент 2", "phone": "79887776655", "confirm_duplicate": True},
+    )
+    assert res3.status_code == 201

@@ -5,6 +5,7 @@ import { ServicePicker } from './ServicePicker'
 import { PriceField } from './PriceField'
 import { ConflictConfirm } from './ConflictConfirm'
 import { useCreateAppointment, NeedsConfirmationError, type NeedsConfirmationDetail } from '../../api/appointments'
+import { DuplicateClientError, type DuplicateClientDetail, type DuplicateClientMatch } from '../../api/clients'
 import { useDay, type AppointmentResponse } from '../../api/home'
 import { useServices } from '../../api/services'
 import type { components } from '../../api/schema'
@@ -77,6 +78,8 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
   const [priceOverridden, setPriceOverridden] = useState(false)
   const [note, setNote] = useState('')
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({})
+  const [duplicateDetail, setDuplicateDetail] = useState<DuplicateClientDetail | null>(null)
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false)
   const [conflictDetail, setConflictDetail] = useState<NeedsConfirmationDetail | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -136,7 +139,10 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
     return errors
   }
 
-  const buildPayload = (force: boolean): Parameters<typeof createAppointment.mutateAsync>[0] => {
+  const buildPayload = (
+    force: boolean,
+    confirmDup: boolean,
+  ): Parameters<typeof createAppointment.mutateAsync>[0] => {
     const timeFormatted = time.length === 5 ? `${time}:00` : time
     const startsAt = `${date}T${timeFormatted}`
 
@@ -145,6 +151,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
       service_ids: selectedServiceIds,
       status,
       force,
+      confirm_duplicate: confirmDup,
     }
 
     if (client?.mode === 'existing' && client.id) {
@@ -168,9 +175,36 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
     return payload
   }
 
+  const submitWithFlags = async (force: boolean, confirmDup: boolean) => {
+    setSubmitError(null)
+    try {
+      const result = await createAppointment.mutateAsync(buildPayload(force, confirmDup))
+      setDuplicateDetail(null)
+      setConflictDetail(null)
+      onSuccess(result.local_date)
+    } catch (err) {
+      if (err instanceof DuplicateClientError) {
+        setConflictDetail(null)
+        setDuplicateDetail(err.detail)
+      } else if (err instanceof NeedsConfirmationError) {
+        setDuplicateDetail(null)
+        setConflictDetail(err.detail)
+      } else if (err instanceof Error) {
+        setSubmitError(err.message)
+        setDuplicateDetail(null)
+        setConflictDetail(null)
+      } else {
+        setSubmitError('Не удалось создать запись')
+        setDuplicateDetail(null)
+        setConflictDetail(null)
+      }
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitError(null)
+    setDuplicateDetail(null)
     setConflictDetail(null)
 
     const errors = validate()
@@ -180,33 +214,33 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
     }
     setValidationErrors({})
 
-    try {
-      const result = await createAppointment.mutateAsync(buildPayload(false))
-      onSuccess(result.local_date)
-    } catch (err) {
-      if (err instanceof NeedsConfirmationError) {
-        setConflictDetail(err.detail)
-      } else if (err instanceof Error) {
-        setSubmitError(err.message)
-      } else {
-        setSubmitError('Не удалось создать запись')
-      }
-    }
+    await submitWithFlags(false, confirmDuplicate)
+  }
+
+  const handleConfirmDuplicate = async () => {
+    setConfirmDuplicate(true)
+    await submitWithFlags(false, true)
+  }
+
+  const handleSelectExistingFromDuplicate = (match: DuplicateClientMatch) => {
+    setClient({
+      mode: 'existing',
+      id: match.id,
+      name: match.name,
+      phone: match.phone,
+    })
+    setConfirmDuplicate(false)
+    setDuplicateDetail(null)
+    setValidationErrors((prev) => ({
+      ...prev,
+      client: undefined,
+      clientName: undefined,
+      clientPhone: undefined,
+    }))
   }
 
   const handleForceConfirm = async () => {
-    setSubmitError(null)
-    try {
-      const result = await createAppointment.mutateAsync(buildPayload(true))
-      onSuccess(result.local_date)
-    } catch (err) {
-      if (err instanceof NeedsConfirmationError) {
-        setConflictDetail(err.detail)
-      } else if (err instanceof Error) {
-        setSubmitError(err.message)
-        setConflictDetail(null)
-      }
-    }
+    await submitWithFlags(true, confirmDuplicate)
   }
 
   const isLoading = createAppointment.isPending
@@ -219,7 +253,18 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
       title={`Новая запись, ${titleDate}`}
       className="max-h-[92dvh]"
     >
-      {conflictDetail ? (
+      {duplicateDetail ? (
+        <ConflictConfirm
+          duplicateDetail={duplicateDetail}
+          onSelectExisting={handleSelectExistingFromDuplicate}
+          onConfirm={handleConfirmDuplicate}
+          onCancel={() => {
+            setConfirmDuplicate(false)
+            setDuplicateDetail(null)
+          }}
+          isLoading={isLoading}
+        />
+      ) : conflictDetail ? (
         <ConflictConfirm
           detail={conflictDetail}
           dayAppointments={currentDayAppointments}
@@ -235,6 +280,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
             value={client}
             onChange={(nextClient) => {
               setClient(nextClient)
+              setConfirmDuplicate(false)
               setValidationErrors((prev) => ({
                 ...prev,
                 client: undefined,

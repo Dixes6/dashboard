@@ -43,6 +43,7 @@ describe('appointments API hooks', () => {
         starts_at: '2026-11-12T10:00:00',
         service_ids: [1],
         force: false,
+        confirm_duplicate: false,
       })
     })
 

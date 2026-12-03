@@ -1,11 +1,40 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient } from './client'
+import { ApiError, apiClient } from './client'
 import type { components } from './schema'
 
 export type ClientResponse = components['schemas']['ClientResponse']
 export type ClientListResponse = components['schemas']['ClientListResponse']
 export type ClientCreate = components['schemas']['ClientCreate']
 export type ClientUpdate = components['schemas']['ClientUpdate']
+
+export interface DuplicateClientMatch {
+  id: number
+  name: string
+  phone: string | null
+  matched_by: 'name' | 'phone' | 'both'
+}
+
+export interface DuplicateClientDetail {
+  code: 'duplicate_client'
+  matches: DuplicateClientMatch[]
+}
+
+export class DuplicateClientError extends Error {
+  detail: DuplicateClientDetail
+
+  constructor(detail: DuplicateClientDetail) {
+    super('duplicate_client')
+    this.name = 'DuplicateClientError'
+    this.detail = detail
+  }
+}
+
+export function parseDuplicateClientDetail(raw: unknown): DuplicateClientDetail | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  if (obj.code !== 'duplicate_client' || !Array.isArray(obj.matches)) return null
+  return obj as unknown as DuplicateClientDetail
+}
 
 export interface ClientsQueryParams {
   q?: string
@@ -76,10 +105,20 @@ export function useCreateClient() {
 
   return useMutation({
     mutationFn: async (payload: ClientCreate) => {
-      return apiClient<ClientResponse>('/api/clients', {
-        method: 'POST',
-        body: payload,
-      })
+      try {
+        return await apiClient<ClientResponse>('/api/clients', {
+          method: 'POST',
+          body: payload,
+        })
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          const dup = parseDuplicateClientDetail(err.rawDetail)
+          if (dup) {
+            throw new DuplicateClientError(dup)
+          }
+        }
+        throw err
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['clients'] })

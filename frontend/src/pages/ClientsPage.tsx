@@ -9,6 +9,8 @@ import {
 } from '../api'
 import type { ClientResponse } from '../api'
 import { ApiError } from '../api/client'
+import { DuplicateClientError, type DuplicateClientDetail } from '../api/clients'
+import { ConflictConfirm } from '../components/appointments/ConflictConfirm'
 import { Button, Input, Card, Spinner, EmptyState, BottomSheet, useToast } from '../components/ui'
 import { formatMoney, formatPhone } from '../lib'
 
@@ -83,8 +85,9 @@ export const ClientsPage: React.FC = () => {
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [generalError, setGeneralError] = useState<string | null>(null)
 
-  // Confirmation dialog state for deletion
+  // Confirmation dialog state for deletion and duplicate warning
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+  const [duplicateDetail, setDuplicateDetail] = useState<DuplicateClientDetail | null>(null)
 
   const handleOpenCreate = () => {
     setEditingClient(null)
@@ -95,6 +98,7 @@ export const ClientsPage: React.FC = () => {
     setPhoneError(null)
     setGeneralError(null)
     setIsConfirmingDelete(false)
+    setDuplicateDetail(null)
     setSheetOpen(true)
   }
 
@@ -107,12 +111,14 @@ export const ClientsPage: React.FC = () => {
     setPhoneError(null)
     setGeneralError(null)
     setIsConfirmingDelete(false)
+    setDuplicateDetail(null)
     setSheetOpen(true)
   }
 
   const handleCloseSheet = () => {
     setSheetOpen(false)
     setIsConfirmingDelete(false)
+    setDuplicateDetail(null)
   }
 
   const validateForm = (): boolean => {
@@ -133,33 +139,68 @@ export const ClientsPage: React.FC = () => {
     return isValid
   }
 
+  const submitCreateClient = async (confirmDuplicate: boolean) => {
+    const trimmedName = name.trim()
+    const rawPhone = phone.trim() ? phone.trim() : null
+    const trimmedNotes = notes.trim() ? notes.trim() : null
+
+    try {
+      await createClientMutation.mutateAsync({
+        name: trimmedName,
+        phone: rawPhone,
+        notes: trimmedNotes,
+        confirm_duplicate: confirmDuplicate,
+      })
+      showToast('Клиент успешно добавлен', 'success')
+      handleCloseSheet()
+    } catch (err) {
+      if (err instanceof DuplicateClientError) {
+        setDuplicateDetail(err.detail)
+      } else if (err instanceof ApiError) {
+        setDuplicateDetail(null)
+        if (err.status === 409) {
+          setPhoneError(err.detail)
+          showToast(err.detail, 'danger')
+        } else if (err.status === 422) {
+          const message = 'Проверьте номер телефона'
+          setPhoneError(message)
+          showToast(message, 'danger')
+        } else {
+          setGeneralError(err.detail)
+          showToast(err.detail, 'danger')
+        }
+      } else {
+        setDuplicateDetail(null)
+        const fallback = 'Произошла непредвиденная ошибка'
+        setGeneralError(fallback)
+        showToast(fallback, 'danger')
+      }
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!validateForm()) return
+
+    if (!editingClient) {
+      await submitCreateClient(false)
+      return
+    }
 
     const trimmedName = name.trim()
     const rawPhone = phone.trim() ? phone.trim() : null
     const trimmedNotes = notes.trim() ? notes.trim() : null
 
     try {
-      if (editingClient) {
-        await updateClientMutation.mutateAsync({
-          id: editingClient.id,
-          payload: {
-            name: trimmedName,
-            phone: rawPhone,
-            notes: trimmedNotes,
-          },
-        })
-        showToast('Данные клиента обновлены', 'success')
-      } else {
-        await createClientMutation.mutateAsync({
+      await updateClientMutation.mutateAsync({
+        id: editingClient.id,
+        payload: {
           name: trimmedName,
           phone: rawPhone,
           notes: trimmedNotes,
-        })
-        showToast('Клиент успешно добавлен', 'success')
-      }
+        },
+      })
+      showToast('Данные клиента обновлены', 'success')
       handleCloseSheet()
     } catch (err) {
       if (err instanceof ApiError) {
@@ -385,7 +426,15 @@ export const ClientsPage: React.FC = () => {
         onClose={handleCloseSheet}
         title={editingClient ? 'Редактирование клиента' : 'Новый клиент'}
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 pt-1">
+        {duplicateDetail ? (
+          <ConflictConfirm
+            duplicateDetail={duplicateDetail}
+            onConfirm={() => submitCreateClient(true)}
+            onCancel={() => setDuplicateDetail(null)}
+            isLoading={isSubmitting}
+          />
+        ) : (
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4 pt-1">
           <Input
             label="Имя"
             placeholder="Например, Анна Смирнова"
@@ -480,7 +529,7 @@ export const ClientsPage: React.FC = () => {
               Сохранить
             </Button>
 
-            {editingClient && (
+            {editingClient ? (
               <>
                 {!isConfirmingDelete ? (
                   <Button
@@ -518,9 +567,10 @@ export const ClientsPage: React.FC = () => {
                   </div>
                 )}
               </>
-            )}
+            ) : null}
           </div>
         </form>
+        )}
       </BottomSheet>
     </div>
   )

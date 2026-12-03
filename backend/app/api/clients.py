@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.models.user import User
 from app.schemas.client import ClientCreate, ClientListResponse, ClientResponse, ClientUpdate
 from app.services.clients import (
+    DuplicateClientError,
     create_client,
     delete_client,
     get_client_with_stats,
@@ -53,11 +54,19 @@ async def create_new_client(
     try:
         client = await create_client(db, payload)
         return client
+    except DuplicateClientError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "duplicate_client",
+                "matches": e.matches,
+            },
+        ) from None
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(e),
-        )
+        ) from None
 
 
 @router.patch("/{client_id}", response_model=ClientResponse)

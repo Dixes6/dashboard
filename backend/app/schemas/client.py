@@ -9,6 +9,10 @@ class ClientCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200, description="Имя клиента")
     phone: str | None = Field(default=None, description="Номер телефона клиента")
     notes: str | None = Field(default=None, max_length=2000, description="Заметки о клиенте")
+    confirm_duplicate: bool = Field(
+        default=False,
+        description="Подтверждение создания клиента при совпадении имени или телефона",
+    )
 
     @field_validator("name")
     @classmethod

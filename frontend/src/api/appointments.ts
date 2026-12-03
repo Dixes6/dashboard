@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { DuplicateClientError, parseDuplicateClientDetail } from './clients'
 import type { components } from './schema'
 
 // AppointmentResponse экспортируется из home.ts, здесь используем напрямую
@@ -36,6 +37,10 @@ export function useCreateAppointment() {
 
       if (response.status === 409) {
         const data = await response.json()
+        const dup = parseDuplicateClientDetail(data?.detail)
+        if (dup) {
+          throw new DuplicateClientError(dup)
+        }
         if (data?.detail?.code === 'needs_confirmation') {
           throw new NeedsConfirmationError(data.detail as NeedsConfirmationDetail)
         }

@@ -463,6 +463,11 @@ export interface components {
              * @default false
              */
             force: boolean;
+            /**
+             * Confirm Duplicate
+             * @default false
+             */
+            confirm_duplicate: boolean;
         };
         /** AppointmentResponse */
         AppointmentResponse: {
@@ -609,6 +614,12 @@ export interface components {
              * @description Заметки о клиенте
              */
             notes?: string | null;
+            /**
+             * Confirm Duplicate
+             * @description Подтверждение создания клиента при совпадении имени или телефона
+             * @default false
+             */
+            confirm_duplicate: boolean;
         };
         /** ClientListResponse */
         ClientListResponse: {

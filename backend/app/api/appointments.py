@@ -17,6 +17,7 @@ from app.services.appointments import (
     list_appointments,
     update_appointment,
 )
+from app.services.clients import DuplicateClientError
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -79,6 +80,14 @@ async def create_appointment_endpoint(
 ):
     try:
         return await create_appointment(db, payload)
+    except DuplicateClientError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "duplicate_client",
+                "matches": e.matches,
+            },
+        ) from None
     except NeedsConfirmationError as e:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

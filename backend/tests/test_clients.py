@@ -107,7 +107,7 @@ def test_client_search_and_pagination(client: TestClient, test_user):
     assert data_page["items"][0]["name"] == "Алиса Воронова"
 
 
-def test_duplicate_phone_conflict(client: TestClient, test_user):
+def test_duplicate_phone_warning_and_confirm(client: TestClient, test_user):
     _login(client, test_user)
 
     res1 = client.post(
@@ -116,19 +116,34 @@ def test_duplicate_phone_conflict(client: TestClient, test_user):
     )
     assert res1.status_code == 201
 
-    # Попытка создать клиента с тем же номером
+    # Попытка создать другого клиента с тем же номером (в другом формате) без подтверждения -> 409
     res2 = client.post(
         "/api/clients",
         json={"name": "Клиент 2", "phone": "+7 (912) 000-00-00"},
     )
     assert res2.status_code == 409
-    assert "уже существует" in res2.json()["detail"]
+    detail = res2.json()["detail"]
+    assert detail["code"] == "duplicate_client"
+    assert len(detail["matches"]) == 1
+    assert detail["matches"][0]["id"] == res1.json()["id"]
+    assert detail["matches"][0]["matched_by"] == "phone"
 
-    # Мягко удаляем первого клиента
-    client_id1 = res1.json()["id"]
-    client.delete(f"/api/clients/{client_id1}")
+    # С confirm_duplicate=True дубль номера допустим (например, член семьи)
+    res2_confirmed = client.post(
+        "/api/clients",
+        json={
+            "name": "Клиент 2",
+            "phone": "+7 (912) 000-00-00",
+            "confirm_duplicate": True,
+        },
+    )
+    assert res2_confirmed.status_code == 201
+    assert res2_confirmed.json()["phone"] == "79120000000"
 
-    # Теперь номер можно зарегистрировать заново (частичный уникальный индекс deleted_at IS NULL)
+    # Мягко удаляем обоих клиентов -> теперь тот же номер можно создать без предупреждения
+    client.delete(f"/api/clients/{res1.json()['id']}")
+    client.delete(f"/api/clients/{res2_confirmed.json()['id']}")
+
     res3 = client.post(
         "/api/clients",
         json={"name": "Клиент 3", "phone": "89120000000"},
@@ -282,7 +297,21 @@ def test_create_clients_without_phone_and_duplicate_names(client: TestClient, te
     _login(client, test_user)
 
     r1 = client.post("/api/clients", json={"name": "Анна"})
-    r2 = client.post("/api/clients", json={"name": "Анна", "phone": None})
+    # Совпадение по имени без телефона в разном регистре и с пробелами -> предупреждение
+    r2_warn = client.post("/api/clients", json={"name": "  анна  ", "phone": None})
+    assert r2_warn.status_code == 409
+    assert r2_warn.json()["detail"]["code"] == "duplicate_client"
+    assert r2_warn.json()["detail"]["matches"][0]["matched_by"] == "name"
+
+    # Нечеткое (подстрока) не должно предупреждать
+    r_sub = client.post("/api/clients", json={"name": "Анна Смирнова", "phone": None})
+    assert r_sub.status_code == 201
+
+    # Явное подтверждение создаёт второго клиента с таким же именем без телефона
+    r2 = client.post(
+        "/api/clients",
+        json={"name": "Анна", "phone": None, "confirm_duplicate": True},
+    )
     r3 = client.post("/api/clients", json={"name": "Мария", "phone": ""})
     r4 = client.post("/api/clients", json={"name": "Ольга", "phone": "   "})
 
@@ -293,10 +322,10 @@ def test_create_clients_without_phone_and_duplicate_names(client: TestClient, te
     # Две Анны без номера — это разные клиенты
     assert r1.json()["id"] != r2.json()["id"]
 
-    # Поиск по имени находит обоих клиентов без телефона
+    # Поиск по имени находит всех Анн без телефона
     search_res = client.get("/api/clients?q=анна")
     assert search_res.status_code == 200
-    assert search_res.json()["total"] == 2
+    assert search_res.json()["total"] == 3
 
     # Поиск по телефону не падает и не возвращает клиентов без номера
     phone_res = client.get("/api/clients?phone=912")
@@ -322,14 +351,56 @@ def test_update_client_clear_and_preserve_phone(client: TestClient, test_user):
     assert patch_clear.status_code == 200
     assert patch_clear.json()["phone"] is None
 
-    # Другой клиент может теперь занять освобождённый номер
+    # Другой клиент может занять этот номер без предупреждения
     res_other = client.post("/api/clients", json={"name": "Света", "phone": "89121112233"})
     assert res_other.status_code == 201
 
-    # Попытка вернуть занятый номер -> 409 на русском
-    patch_dup = client.patch(f"/api/clients/{cid}", json={"phone": "79121112233"})
-    assert patch_dup.status_code == 409
-    assert "уже существует" in patch_dup.json()["detail"]
+    # И при PATCH у существующего клиента общий номер тоже допустим
+    patch_shared = client.patch(f"/api/clients/{cid}", json={"phone": "79121112233"})
+    assert patch_shared.status_code == 200
+    assert patch_shared.json()["phone"] == "79121112233"
+
+
+def test_duplicate_client_both_match_and_deleted_ignored(client: TestClient, test_user):
+    """Проверка совпадения по обоим полям, игнорирования удалённых и отката без подтверждения."""
+    _login(client, test_user)
+
+    deleted_res = client.post("/api/clients", json={"name": "Таня", "phone": "89061112233"})
+    assert deleted_res.status_code == 201
+    client.delete(f"/api/clients/{deleted_res.json()['id']}")
+
+    # Удалённый клиент не должен мешать
+    active_res = client.post("/api/clients", json={"name": "Таня", "phone": "+79061112233"})
+    assert active_res.status_code == 201
+    active_id = active_res.json()["id"]
+
+    # Совпадение по имени и телефону (разный регистр, пробелы и другой формат номера)
+    warn_res = client.post(
+        "/api/clients",
+        json={"name": "  ТАНЯ ", "phone": "8 (906) 111-22-33"},
+    )
+    assert warn_res.status_code == 409
+    detail = warn_res.json()["detail"]
+    assert detail["code"] == "duplicate_client"
+    assert len(detail["matches"]) == 1
+    assert detail["matches"][0]["id"] == active_id
+    assert detail["matches"][0]["matched_by"] == "both"
+
+    # Без подтверждения второй клиент не создан
+    list_res = client.get("/api/clients")
+    assert list_res.json()["total"] == 1
+
+    # С подтверждением создаётся
+    confirm_res = client.post(
+        "/api/clients",
+        json={
+            "name": "Таня",
+            "phone": "89061112233",
+            "confirm_duplicate": True,
+        },
+    )
+    assert confirm_res.status_code == 201
+    assert client.get("/api/clients").json()["total"] == 2
 
 
 def test_client_without_phone_stats_and_search(client: TestClient, test_user):
