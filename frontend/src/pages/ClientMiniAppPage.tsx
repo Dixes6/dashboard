@@ -195,7 +195,7 @@ export const ClientMiniAppPage: React.FC = () => {
     } catch (err) {
       const message =
         err instanceof Error && err.message ? err.message : 'Не удалось отменить запись'
-      showToast(message, 'error')
+      showToast(message, 'danger')
       setCancelConfirmKey(null)
     }
   }

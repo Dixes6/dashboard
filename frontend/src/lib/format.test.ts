@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   formatMoney,
   formatPhone,
@@ -183,6 +183,15 @@ describe('getTodayInTimezone / getTomorrowInTimezone', () => {
 })
 
 describe('formatRelativeDay', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-10T10:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   // Use fixed dates independent of system date
   it('returns Сегодня for today', () => {
     const tz = 'UTC'
@@ -204,6 +213,15 @@ describe('formatRelativeDay', () => {
 })
 
 describe('formatDayHeader', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-10T10:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('returns "Сегодня, 10 ноября" for today', () => {
     const tz = 'UTC'
     const d = new Date('2026-11-10T12:00:00Z')
@@ -219,6 +237,15 @@ describe('formatDayHeader', () => {
 
 describe('formatNextAppointmentHeader', () => {
   const tz = 'UTC'
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-10T10:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('formats today appointment as "Ближайшая запись · сегодня, 15:00"', () => {
     expect(formatNextAppointmentHeader('2026-11-10', '15:00:00', tz)).toBe('Ближайшая запись · сегодня, 15:00')

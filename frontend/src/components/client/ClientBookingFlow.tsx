@@ -161,10 +161,10 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
       if (code === 'slot_unavailable') {
         const text = `${message}. Мы обновили список свободного времени — выберите другой слот.`
         setSubmitError(text)
-        showToast('Выбранное время уже недоступно', 'error')
+        showToast('Выбранное время уже недоступно', 'danger')
       } else {
         setSubmitError(message)
-        showToast(message, 'error')
+        showToast(message, 'danger')
       }
     }
   }
