@@ -76,7 +76,9 @@ def clean_database():
     with psycopg.connect(sync_test_url, autocommit=True) as conn:
         conn.execute(
             "TRUNCATE TABLE users, settings, services, clients, work_windows, "
-            "appointments, appointment_services, income_entries, expense_entries CASCADE"
+            "appointments, appointment_services, income_entries, expense_entries, "
+            "telegram_accounts, booking_requests, booking_request_services, "
+            "master_notifications, push_subscriptions CASCADE"
         )
 
     yield
