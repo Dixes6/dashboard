@@ -655,3 +655,68 @@ def test_client_portal_input_limits_and_non_ascii_init_data(client: TestClient):
         json={"service_ids": [1], "starts_at": far_future_iso},
     )
     assert res_req_far.status_code == 422
+
+
+def test_booking_request_in_second_work_window_after_break(client: TestClient):
+    """Регрессия: слот из второго рабочего окна (после перерыва) должен приниматься."""
+    import asyncio
+
+    target_date = date.today() + timedelta(days=6)
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="Студия",
+                    timezone="Asia/Yekaterinburg",
+                    slot_step_minutes=30,
+                )
+            )
+            svc = Service(name="Маникюр", price=1800, duration_minutes=60, is_active=True)
+            session.add(svc)
+            session.add_all(
+                [
+                    WorkWindow(
+                        date=target_date,
+                        start_time=datetime(2026, 1, 1, 9, 30).time(),
+                        end_time=datetime(2026, 1, 1, 13, 30).time(),
+                    ),
+                    WorkWindow(
+                        date=target_date,
+                        start_time=datetime(2026, 1, 1, 14, 30).time(),
+                        end_time=datetime(2026, 1, 1, 19, 0).time(),
+                    ),
+                ]
+            )
+            tg = TelegramAccount(
+                telegram_user_id=3003,
+                name="Анна",
+                phone="79993000003",
+            )
+            session.add(tg)
+            await session.commit()
+            return svc.id, tg.id
+
+    svc_id, tg_id = asyncio.run(_seed())
+    _client_login(client, tg_id)
+
+    slots_res = client.get(
+        "/api/client/slots",
+        params={
+            "service_ids": svc_id,
+            "date_from": target_date.isoformat(),
+            "date_to": target_date.isoformat(),
+        },
+    )
+    assert slots_res.status_code == 200
+    day_slots = slots_res.json()["days"][0]["slots"]
+
+    # Берём слот из второго окна (после обеда 13:30–14:30), например 15:00
+    afternoon_slot = next(s for s in day_slots if s["local_start_time"].startswith("15:00"))
+    req_res = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": [svc_id], "starts_at": afternoon_slot["starts_at"]},
+    )
+    assert req_res.status_code == 201
+    assert req_res.json()["local_start_time"].startswith("15:00")

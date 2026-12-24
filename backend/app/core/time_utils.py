@@ -71,21 +71,17 @@ def appointment_fits_in_windows(
         return False
 
     sorted_w = sorted(windows, key=lambda x: x[0])
+    chain_start, chain_end = sorted_w[0]
 
-    covered_until = None
-    started = False
+    for ws, we in sorted_w[1:]:
+        if ws <= chain_end:
+            chain_end = max(chain_end, we)
+        else:
+            if chain_start <= local_start and chain_end >= local_end:
+                return True
+            chain_start, chain_end = ws, we
 
-    for ws, we in sorted_w:
-        if not started and ws <= local_start:
-            covered_until = we
-            started = True
-        elif started:
-            if covered_until is not None and ws <= covered_until:
-                covered_until = max(covered_until, we)
-            else:
-                break
-
-    return started and covered_until is not None and covered_until >= local_end
+    return chain_start <= local_start and chain_end >= local_end
 
 
 def check_appointment_overlap(

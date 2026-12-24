@@ -106,6 +106,13 @@ def test_appointment_does_not_fit_gap():
     assert appointment_fits_in_windows(time(10, 0), time(14, 0), windows) is False
 
 
+def test_appointment_fits_in_second_window_after_gap():
+    """15:00–16:00 fits in second window [14:30–19:00] after lunch break [09:30–13:30]."""
+    windows = [(time(9, 30), time(13, 30)), (time(14, 30), time(19, 0))]
+    assert appointment_fits_in_windows(time(15, 0), time(16, 0), windows) is True
+    assert appointment_fits_in_windows(time(13, 0), time(14, 0), windows) is False
+
+
 def test_appointment_fits_no_windows():
     """No windows → always False."""
     assert appointment_fits_in_windows(time(10, 0), time(11, 0), []) is False
