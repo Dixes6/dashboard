@@ -38,6 +38,7 @@ def create_access_token(subject: str | int, expires_delta: timedelta | None = No
 
     to_encode: dict[str, Any] = {
         "sub": str(subject),
+        "token_type": "master",
         "iat": now,
         "exp": expire,
     }
@@ -53,6 +54,32 @@ def decode_access_token(token: str) -> dict[str, Any] | None:
         )
     except jwt.PyJWTError:
         return None
+
+
+def create_client_access_token(
+    account_id: int,
+    expires_delta: timedelta | None = None,
+) -> str:
+    now = datetime.now(timezone.utc)
+    if expires_delta:
+        expire = now + expires_delta
+    else:
+        expire = now + timedelta(days=settings.CLIENT_JWT_EXPIRE_DAYS)
+
+    to_encode: dict[str, Any] = {
+        "sub": str(account_id),
+        "token_type": "client",
+        "iat": now,
+        "exp": expire,
+    }
+    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_client_access_token(token: str) -> dict[str, Any] | None:
+    payload = decode_access_token(token)
+    if not payload or payload.get("token_type") != "client":
+        return None
+    return payload
 
 
 class LoginRateLimiter:

@@ -1,0 +1,595 @@
+import hashlib
+import hmac
+import json
+import time
+import zoneinfo
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlencode
+
+import pytest
+from app.core.config import settings
+from app.core.security import create_client_access_token
+from app.core.telegram_auth import TelegramAuthError, verify_telegram_init_data
+from app.models.appointment import Appointment, AppointmentSource, AppointmentStatus
+from app.models.appointment_service import AppointmentService
+from app.models.booking_request import BookingRequest, BookingRequestStatus
+from app.models.client import Client
+from app.models.master_notification import MasterNotification, MasterNotificationType
+from app.models.service import Service
+from app.models.setting import Setting
+from app.models.telegram_account import TelegramAccount
+from app.models.work_window import WorkWindow
+from app.services.slots import get_available_slots
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from tests.conftest import _login, async_test_session_maker
+
+TEST_BOT_TOKEN = "123456789:TEST_BOT_TOKEN_FOR_MINI_APP_AUTH"
+
+
+def _build_init_data(
+    *,
+    bot_token: str = TEST_BOT_TOKEN,
+    user: dict | None = None,
+    auth_date: int | None = None,
+    tamper_hash: bool = False,
+) -> str:
+    payload: dict[str, str] = {
+        "auth_date": str(int(time.time()) if auth_date is None else auth_date),
+        "user": json.dumps(
+            user
+            or {
+                "id": 9_000_000_001,
+                "username": "anna_tg",
+                "first_name": "Анна",
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ),
+    }
+    check_str = "\n".join(f"{k}={v}" for k, v in sorted(payload.items()))
+    secret_key = hmac.new(b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256).digest()
+    sig = hmac.new(secret_key, check_str.encode("utf-8"), hashlib.sha256).hexdigest()
+    if tamper_hash:
+        sig = ("0" if sig[0] != "0" else "1") + sig[1:]
+    payload["hash"] = sig
+    return urlencode(payload)
+
+
+def _client_login(client: TestClient, account_id: int) -> None:
+    token = create_client_access_token(account_id)
+    client.cookies.set(settings.CLIENT_COOKIE_NAME, token)
+
+
+def test_verify_telegram_init_data_cases():
+    init_data = _build_init_data()
+    parsed = verify_telegram_init_data(init_data, TEST_BOT_TOKEN, max_age_seconds=86400)
+    assert parsed == {
+        "telegram_user_id": 9_000_000_001,
+        "telegram_username": "anna_tg",
+        "first_name": "Анна",
+    }
+
+    bad_sig = _build_init_data(tamper_hash=True)
+    with pytest.raises(TelegramAuthError):
+        verify_telegram_init_data(bad_sig, TEST_BOT_TOKEN, max_age_seconds=86400)
+
+    expired = _build_init_data(auth_date=int(time.time()) - 90_000)
+    with pytest.raises(TelegramAuthError):
+        verify_telegram_init_data(expired, TEST_BOT_TOKEN, max_age_seconds=86400)
+
+    future = _build_init_data(auth_date=int(time.time()) + 3_600)
+    with pytest.raises(TelegramAuthError):
+        verify_telegram_init_data(future, TEST_BOT_TOKEN, max_age_seconds=86400)
+
+    with pytest.raises(TelegramAuthError):
+        verify_telegram_init_data(init_data, "", max_age_seconds=86400)
+
+
+def test_public_config_hides_master_phone(client: TestClient):
+    res_empty = client.get("/api/client/config")
+    assert res_empty.status_code == 200
+    assert res_empty.json() == {
+        "business_name": None,
+        "master_telegram": None,
+        "master_whatsapp": None,
+    }
+    assert "master_phone" not in res_empty.json()
+
+    async def _seed_setting():
+        async with async_test_session_maker() as session:
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="Студия Нежность",
+                    timezone="Europe/Moscow",
+                    slot_step_minutes=15,
+                    master_telegram="nail_master",
+                    master_whatsapp="79991234567",
+                    master_phone="79990001122",
+                )
+            )
+            await session.commit()
+
+    import asyncio
+
+    asyncio.run(_seed_setting())
+
+    res = client.get("/api/client/config")
+    assert res.status_code == 200
+    data = res.json()
+    assert data == {
+        "business_name": "Студия Нежность",
+        "master_telegram": "nail_master",
+        "master_whatsapp": "79991234567",
+    }
+    assert "master_phone" not in data
+
+
+def test_auth_profile_and_token_isolation(
+    client: TestClient,
+    test_user,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", TEST_BOT_TOKEN)
+
+    init_data = _build_init_data(
+        user={"id": 5_000_000_123, "username": "maria_old", "first_name": "Мария"}
+    )
+    res_auth = client.post("/api/client/auth/telegram", json={"init_data": init_data})
+    assert res_auth.status_code == 200
+    assert settings.CLIENT_COOKIE_NAME in res_auth.cookies
+    profile = res_auth.json()
+    assert profile["telegram_user_id"] == 5_000_000_123
+    assert profile["needs_profile"] is True
+
+    # Клиентская кука не пускает в мастерский роут
+    assert client.get("/api/appointments").status_code == 401
+
+    # Заполнение профиля
+    res_patch = client.patch(
+        "/api/client/me",
+        json={"name": "Мария Петрова", "phone": "+7 (999) 111-22-33"},
+    )
+    assert res_patch.status_code == 200
+    patched = res_patch.json()
+    assert patched["name"] == "Мария Петрова"
+    assert patched["phone"] == "79991112233"
+    assert patched["needs_profile"] is False
+
+    # Повторный вход существующего аккаунта обновляет TG-поля и сохраняет профиль
+    init_data_updated = _build_init_data(
+        user={"id": 5_000_000_123, "username": "maria_new", "first_name": "Маша"}
+    )
+    res_reauth = client.post("/api/client/auth/telegram", json={"init_data": init_data_updated})
+    assert res_reauth.status_code == 200
+    reauth_data = res_reauth.json()
+    assert reauth_data["id"] == profile["id"]
+    assert reauth_data["telegram_username"] == "maria_new"
+    assert reauth_data["first_name"] == "Маша"
+    assert reauth_data["name"] == "Мария Петрова"
+    assert reauth_data["phone"] == "79991112233"
+    assert reauth_data["needs_profile"] is False
+
+    # Выход клиента
+    assert client.post("/api/client/auth/logout").status_code == 200
+    client.cookies.clear()
+    assert client.get("/api/client/me").status_code == 401
+
+    # Мастерская кука не пускает в клиентский роут
+    _login(client, test_user)
+    assert client.get("/api/client/me").status_code == 401
+    assert client.get("/api/appointments").status_code == 200
+
+
+def test_available_slots_calculation():
+    import asyncio
+
+    tz = zoneinfo.ZoneInfo("Europe/Moscow")
+    target_date = date.today() + timedelta(days=5)
+
+    async def _run():
+        async with async_test_session_maker() as session:
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="Студия",
+                    timezone="Europe/Moscow",
+                    slot_step_minutes=30,
+                )
+            )
+            svc1 = Service(name="Маникюр", price=1500, duration_minutes=60, is_active=True)
+            svc2 = Service(name="Покрытие", price=1000, duration_minutes=30, is_active=True)
+            svc_inactive = Service(name="Архив", price=500, duration_minutes=30, is_active=False)
+            session.add_all([svc1, svc2, svc_inactive])
+            client_obj = Client(name="Ольга", phone="79990000001")
+            tg = TelegramAccount(telegram_user_id=777, name="Ольга", phone="79990000001")
+            session.add_all([client_obj, tg])
+            await session.flush()
+
+            # Два смежных окна образуют 10:00-16:00
+            session.add_all(
+                [
+                    WorkWindow(
+                        date=target_date,
+                        start_time=datetime(2026, 1, 1, 10, 0).time(),
+                        end_time=datetime(2026, 1, 1, 13, 0).time(),
+                    ),
+                    WorkWindow(
+                        date=target_date,
+                        start_time=datetime(2026, 1, 1, 13, 0).time(),
+                        end_time=datetime(2026, 1, 1, 16, 0).time(),
+                    ),
+                ]
+            )
+
+            # Занято записью scheduled: 11:00-12:30
+            session.add(
+                Appointment(
+                    client_id=client_obj.id,
+                    starts_at=datetime(
+                        target_date.year, target_date.month, target_date.day, 11, 0, tzinfo=tz
+                    ).astimezone(timezone.utc),
+                    ends_at=datetime(
+                        target_date.year, target_date.month, target_date.day, 12, 30, tzinfo=tz
+                    ).astimezone(timezone.utc),
+                    status=AppointmentStatus.SCHEDULED,
+                    source=AppointmentSource.MANUAL,
+                    list_price=1500,
+                    final_price=1500,
+                )
+            )
+            # Отменённая запись не должна блокировать слот (12:30-13:00)
+            session.add(
+                Appointment(
+                    client_id=client_obj.id,
+                    starts_at=datetime(
+                        target_date.year, target_date.month, target_date.day, 12, 30, tzinfo=tz
+                    ).astimezone(timezone.utc),
+                    ends_at=datetime(
+                        target_date.year, target_date.month, target_date.day, 13, 0, tzinfo=tz
+                    ).astimezone(timezone.utc),
+                    status=AppointmentStatus.CANCELLED,
+                    source=AppointmentSource.MANUAL,
+                    list_price=500,
+                    final_price=500,
+                )
+            )
+            # Pending-заявка блокирует 14:00-15:00
+            session.add(
+                BookingRequest(
+                    telegram_account_id=tg.id,
+                    starts_at=datetime(
+                        target_date.year, target_date.month, target_date.day, 14, 0, tzinfo=tz
+                    ).astimezone(timezone.utc),
+                    ends_at=datetime(
+                        target_date.year, target_date.month, target_date.day, 15, 0, tzinfo=tz
+                    ).astimezone(timezone.utc),
+                    status=BookingRequestStatus.PENDING,
+                    client_name="Ольга",
+                    client_phone="79990000001",
+                    list_price=1500,
+                )
+            )
+            await session.commit()
+
+            # Услуга 90 мин: свободные отрезки 10:00-11:00 (не влазит),
+            # 12:30-14:00 (влазит только 12:30), 15:00-16:00 (не влазит)
+            now_before = datetime(
+                target_date.year, target_date.month, target_date.day, 8, 0, tzinfo=tz
+            ).astimezone(timezone.utc)
+            res = await get_available_slots(
+                session,
+                service_ids=[svc1.id, svc2.id],
+                date_from=target_date,
+                date_to=target_date,
+                now_utc=now_before,
+            )
+            assert res["total_duration_minutes"] == 90
+            assert res["total_price"] == 2500
+            assert len(res["days"]) == 1
+            assert [s["local_start_time"].strftime("%H:%M") for s in res["days"][0]["slots"]] == [
+                "12:30"
+            ]
+
+            # Если now_utc позже 12:30 — слотов в прошлом быть не должно
+            now_after = datetime(
+                target_date.year, target_date.month, target_date.day, 12, 31, tzinfo=tz
+            ).astimezone(timezone.utc)
+            res_past = await get_available_slots(
+                session,
+                service_ids=[svc1.id, svc2.id],
+                date_from=target_date,
+                date_to=target_date,
+                now_utc=now_after,
+            )
+            assert res_past["days"] == []
+
+            with pytest.raises(ValueError):
+                await get_available_slots(
+                    session,
+                    service_ids=[svc_inactive.id],
+                    date_from=target_date,
+                    date_to=target_date,
+                )
+
+    asyncio.run(_run())
+
+
+def test_booking_request_flow_limits_and_cancel(client: TestClient):
+    import asyncio
+
+    tz = zoneinfo.ZoneInfo("Europe/Moscow")
+    target_date = date.today() + timedelta(days=7)
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="Студия",
+                    timezone="Europe/Moscow",
+                    slot_step_minutes=15,
+                )
+            )
+            svc = Service(name="Комплекс", price=2200, duration_minutes=60, is_active=True)
+            session.add(svc)
+            session.add(
+                WorkWindow(
+                    date=target_date,
+                    start_time=datetime(2026, 1, 1, 10, 0).time(),
+                    end_time=datetime(2026, 1, 1, 18, 0).time(),
+                )
+            )
+            tg1 = TelegramAccount(
+                telegram_user_id=1001, name="Елена", phone="79991000001"
+            )
+            tg2 = TelegramAccount(
+                telegram_user_id=1002, name="Светлана", phone="79991000002"
+            )
+            session.add_all([tg1, tg2])
+            await session.commit()
+            return svc.id, tg1.id, tg2.id
+
+    svc_id, tg1_id, tg2_id = asyncio.run(_seed())
+
+    slot_10 = datetime(
+        target_date.year, target_date.month, target_date.day, 10, 0, tzinfo=tz
+    ).astimezone(timezone.utc)
+    slot_12 = datetime(
+        target_date.year, target_date.month, target_date.day, 12, 0, tzinfo=tz
+    ).astimezone(timezone.utc)
+    slot_14 = datetime(
+        target_date.year, target_date.month, target_date.day, 14, 0, tzinfo=tz
+    ).astimezone(timezone.utc)
+
+    _client_login(client, tg1_id)
+    res1 = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": [svc_id], "starts_at": slot_10.isoformat(), "note": "Френч"},
+    )
+    assert res1.status_code == 201
+    req1 = res1.json()
+    assert req1["status"] == "pending"
+    assert req1["final_price"] == 2200
+    assert req1["client_note"] == "Френч"
+    assert req1["can_cancel"] is True
+
+    # Второй клиент не может занять тот же слот
+    client.cookies.clear()
+    _client_login(client, tg2_id)
+    res_conflict = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": [svc_id], "starts_at": slot_10.isoformat()},
+    )
+    assert res_conflict.status_code == 409
+
+    # Второй клиент не может отменить чужую заявку
+    res_other_cancel = client.post(f"/api/client/booking-requests/{req1['id']}/cancel")
+    assert res_other_cancel.status_code == 404
+
+    # Первый клиент создаёт 2-ю заявку (лимит = 2) и получает 409 на 3-ю
+    client.cookies.clear()
+    _client_login(client, tg1_id)
+    res2 = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": [svc_id], "starts_at": slot_12.isoformat()},
+    )
+    assert res2.status_code == 201
+    res3 = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": [svc_id], "starts_at": slot_14.isoformat()},
+    )
+    assert res3.status_code == 409
+    assert res3.json()["detail"]["code"] == "too_many_pending_requests"
+
+    # Отмена первой заявки освобождает слот
+    res_cancel = client.post(f"/api/client/booking-requests/{req1['id']}/cancel")
+    assert res_cancel.status_code == 200
+    assert res_cancel.json()["status"] == "cancelled"
+
+    client.cookies.clear()
+    _client_login(client, tg2_id)
+    res_slots = client.get(
+        "/api/client/slots",
+        params={
+            "service_ids": [svc_id],
+            "date_from": target_date.isoformat(),
+            "date_to": target_date.isoformat(),
+        },
+    )
+    assert res_slots.status_code == 200
+    times = [s["local_start_time"][:5] for s in res_slots.json()["days"][0]["slots"]]
+    assert "10:00" in times
+
+    async def _check_notifications():
+        async with async_test_session_maker() as session:
+            result = await session.execute(select(MasterNotification))
+            items = list(result.scalars().all())
+            assert len(items) == 2
+            assert all(n.type == MasterNotificationType.BOOKING_REQUEST_CREATED for n in items)
+            assert all("Елена" in n.title for n in items)
+
+    asyncio.run(_check_notifications())
+
+
+def test_bookings_list_privacy_no_dup_and_appointment_cancel(client: TestClient):
+    import asyncio
+
+    tz = zoneinfo.ZoneInfo("Europe/Moscow")
+    future_date = date.today() + timedelta(days=10)
+    past_date = date.today() - timedelta(days=5)
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="Студия",
+                    timezone="Europe/Moscow",
+                    slot_step_minutes=15,
+                )
+            )
+            svc = Service(name="Педикюр", price=2500, duration_minutes=60, is_active=True)
+            db_client = Client(name="Дарья", phone="79995556677")
+            session.add_all([svc, db_client])
+            await session.flush()
+
+            tg = TelegramAccount(
+                telegram_user_id=2002,
+                name="Дарья",
+                phone="79995556677",
+                client_id=db_client.id,
+            )
+            session.add(tg)
+            await session.flush()
+
+            # Ручная запись мастера с приватной заметкой
+            manual_appt = Appointment(
+                client_id=db_client.id,
+                starts_at=datetime(
+                    future_date.year, future_date.month, future_date.day, 15, 0, tzinfo=tz
+                ).astimezone(timezone.utc),
+                ends_at=datetime(
+                    future_date.year, future_date.month, future_date.day, 16, 0, tzinfo=tz
+                ).astimezone(timezone.utc),
+                status=AppointmentStatus.SCHEDULED,
+                source=AppointmentSource.MANUAL,
+                note="СЕКРЕТНАЯ ЗАМЕТКА МАСТЕРА",
+                list_price=2500,
+                final_price=2500,
+            )
+            # Одобренная онлайн-запись из заявки
+            approved_appt = Appointment(
+                client_id=db_client.id,
+                starts_at=datetime(
+                    past_date.year, past_date.month, past_date.day, 12, 0, tzinfo=tz
+                ).astimezone(timezone.utc),
+                ends_at=datetime(
+                    past_date.year, past_date.month, past_date.day, 13, 0, tzinfo=tz
+                ).astimezone(timezone.utc),
+                status=AppointmentStatus.COMPLETED,
+                source=AppointmentSource.ONLINE,
+                note="ЕЩЁ ОДНА ЗАМЕТКА МАСТЕРА",
+                list_price=2500,
+                final_price=2300,
+                price_overridden=True,
+            )
+            session.add_all([manual_appt, approved_appt])
+            await session.flush()
+
+            session.add_all(
+                [
+                    AppointmentService(
+                        appointment_id=manual_appt.id,
+                        service_id=svc.id,
+                        name_snapshot=svc.name,
+                        price_snapshot=svc.price,
+                        duration_snapshot=svc.duration_minutes,
+                        position=0,
+                    ),
+                    AppointmentService(
+                        appointment_id=approved_appt.id,
+                        service_id=svc.id,
+                        name_snapshot=svc.name,
+                        price_snapshot=svc.price,
+                        duration_snapshot=svc.duration_minutes,
+                        position=0,
+                    ),
+                    BookingRequest(
+                        telegram_account_id=tg.id,
+                        starts_at=approved_appt.starts_at,
+                        ends_at=approved_appt.ends_at,
+                        status=BookingRequestStatus.APPROVED,
+                        client_name="Дарья",
+                        client_phone="79995556677",
+                        note="Комментарий клиента",
+                        list_price=2500,
+                        appointment_id=approved_appt.id,
+                    ),
+                    BookingRequest(
+                        telegram_account_id=tg.id,
+                        starts_at=datetime(
+                            past_date.year, past_date.month, past_date.day, 10, 0, tzinfo=tz
+                        ).astimezone(timezone.utc),
+                        ends_at=datetime(
+                            past_date.year, past_date.month, past_date.day, 11, 0, tzinfo=tz
+                        ).astimezone(timezone.utc),
+                        status=BookingRequestStatus.REJECTED,
+                        client_name="Дарья",
+                        client_phone="79995556677",
+                        rejection_reason="Окно уже занято",
+                        list_price=2500,
+                    ),
+                ]
+            )
+            await session.commit()
+            return tg.id, manual_appt.id, approved_appt.id
+
+    tg_id, manual_appt_id, past_appt_id = asyncio.run(_seed())
+    _client_login(client, tg_id)
+
+    res = client.get("/api/client/bookings")
+    assert res.status_code == 200
+    body_text = res.text
+    assert "СЕКРЕТНАЯ ЗАМЕТКА МАСТЕРА" not in body_text
+    assert "ЕЩЁ ОДНА ЗАМЕТКА МАСТЕРА" not in body_text
+
+    data = res.json()
+    assert len(data["upcoming"]) == 1
+    assert data["upcoming"][0]["kind"] == "appointment"
+    assert data["upcoming"][0]["id"] == manual_appt_id
+    assert data["upcoming"][0]["client_note"] is None
+    assert data["upcoming"][0]["can_cancel"] is True
+
+    # В past: 1 completed appointment (approved request не дублируется!) + 1 rejected request
+    assert len(data["past"]) == 2
+    past_appts = [item for item in data["past"] if item["kind"] == "appointment"]
+    past_reqs = [item for item in data["past"] if item["kind"] == "request"]
+    assert len(past_appts) == 1
+    assert past_appts[0]["client_note"] == "Комментарий клиента"
+    assert past_appts[0]["final_price"] == 2300
+    assert len(past_reqs) == 1
+    assert past_reqs[0]["status"] == "rejected"
+    assert past_reqs[0]["rejection_reason"] == "Окно уже занято"
+
+    # Нельзя отменить прошедшую запись
+    assert client.post(f"/api/client/appointments/{past_appt_id}/cancel").status_code == 409
+
+    # Отмена будущей записи создаёт MasterNotification
+    res_cancel = client.post(f"/api/client/appointments/{manual_appt_id}/cancel")
+    assert res_cancel.status_code == 200
+    assert res_cancel.json()["status"] == "cancelled"
+    assert "СЕКРЕТНАЯ ЗАМЕТКА МАСТЕРА" not in res_cancel.text
+
+    async def _check_cancel_notification():
+        async with async_test_session_maker() as session:
+            result = await session.execute(select(MasterNotification))
+            items = list(result.scalars().all())
+            assert len(items) == 1
+            assert items[0].type == MasterNotificationType.APPOINTMENT_CANCELLED_BY_CLIENT
+            assert items[0].appointment_id == manual_appt_id
+            assert "Дарья" in items[0].title
+
+    asyncio.run(_check_cancel_notification())

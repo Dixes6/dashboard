@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     COOKIE_SAMESITE: str = "lax"
     COOKIE_NAME: str = "access_token"
 
+    # Telegram Mini App & Client Auth
+    TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_INIT_DATA_MAX_AGE_SECONDS: int = 86400
+    CLIENT_JWT_EXPIRE_DAYS: int = 30
+    MAX_PENDING_REQUESTS_PER_ACCOUNT: int = 2
+    CLIENT_COOKIE_NAME: str = "client_access_token"
+
     @field_validator("JWT_SECRET_KEY")
     @classmethod
     def validate_jwt_secret_key(cls, v: str) -> str:
