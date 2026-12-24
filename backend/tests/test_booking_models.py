@@ -36,7 +36,7 @@ def test_create_records_and_relationships(test_user):
                 business_name="Тестовый салон",
                 master_telegram="@master_salon",
                 master_whatsapp="79990001122",
-                master_phone="79990001122",
+                master_max="https://max.ru/master_salon",
             )
             client = Client(name="Анна", phone="79991234567")
             service_a = Service(name="Маникюр", price=1500, duration_minutes=60)
@@ -120,7 +120,7 @@ def test_create_records_and_relationships(test_user):
             assert loaded_setting is not None
             assert loaded_setting.master_telegram == "@master_salon"
             assert loaded_setting.master_whatsapp == "79990001122"
-            assert loaded_setting.master_phone == "79990001122"
+            assert loaded_setting.master_max == "https://max.ru/master_salon"
 
             loaded_req = (
                 await session.execute(

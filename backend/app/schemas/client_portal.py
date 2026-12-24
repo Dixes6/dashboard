@@ -10,6 +10,7 @@ class ClientConfigResponse(BaseModel):
     business_name: str | None = None
     master_telegram: str | None = None
     master_whatsapp: str | None = None
+    master_max: str | None = None
 
 
 class TelegramAuthRequest(BaseModel):

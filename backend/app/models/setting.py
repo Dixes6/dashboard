@@ -23,7 +23,7 @@ class Setting(Base):
     )
     master_telegram: Mapped[str | None] = mapped_column(String(128), nullable=True)
     master_whatsapp: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    master_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    master_max: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     __table_args__ = (
         CheckConstraint(

@@ -3,11 +3,10 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.core.phone import normalize_optional_phone
-
 ALLOWED_SLOT_STEPS = {5, 10, 15, 20, 30, 60}
 ALLOWED_TELEGRAM_HOSTS = frozenset({"t.me", "telegram.me"})
 ALLOWED_WHATSAPP_HOSTS = frozenset({"wa.me", "api.whatsapp.com", "chat.whatsapp.com"})
+ALLOWED_MAX_HOSTS = frozenset({"max.ru", "www.max.ru"})
 
 
 def _strip_optional(value: str | None) -> str | None:
@@ -21,8 +20,10 @@ def _validate_contact_url(
     value: str,
     allowed_hosts: frozenset[str],
     label: str,
+    *,
+    require_scheme: bool = False,
 ) -> str:
-    candidate = value if "://" in value else f"https://{value}"
+    candidate = value if (require_scheme or "://" in value) else f"https://{value}"
     parsed = urlsplit(candidate)
     if parsed.scheme.lower() != "https":
         raise ValueError(f"Ссылка {label} должна использовать https://")
@@ -48,7 +49,7 @@ class SettingResponse(BaseModel):
     slot_step_minutes: int
     master_telegram: str | None = None
     master_whatsapp: str | None = None
-    master_phone: str | None = None
+    master_max: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -59,7 +60,7 @@ class SettingUpdate(BaseModel):
     slot_step_minutes: int | None = None
     master_telegram: str | None = Field(default=None, max_length=128)
     master_whatsapp: str | None = Field(default=None, max_length=64)
-    master_phone: str | None = Field(default=None, max_length=32)
+    master_max: str | None = Field(default=None, max_length=255)
 
     @field_validator("timezone")
     @classmethod
@@ -103,7 +104,15 @@ class SettingUpdate(BaseModel):
             return _validate_contact_url(cleaned, ALLOWED_WHATSAPP_HOSTS, "WhatsApp")
         return cleaned
 
-    @field_validator("master_phone")
+    @field_validator("master_max")
     @classmethod
-    def validate_master_phone(cls, value: str | None) -> str | None:
-        return normalize_optional_phone(value)
+    def validate_master_max(cls, value: str | None) -> str | None:
+        cleaned = _strip_optional(value)
+        if cleaned is None:
+            return None
+        return _validate_contact_url(
+            cleaned,
+            ALLOWED_MAX_HOSTS,
+            "MAX",
+            require_scheme=True,
+        )

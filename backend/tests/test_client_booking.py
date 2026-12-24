@@ -87,13 +87,14 @@ def test_verify_telegram_init_data_cases():
         verify_telegram_init_data(init_data, "", max_age_seconds=86400)
 
 
-def test_public_config_hides_master_phone(client: TestClient):
+def test_public_config_returns_contacts_including_max(client: TestClient):
     res_empty = client.get("/api/client/config")
     assert res_empty.status_code == 200
     assert res_empty.json() == {
         "business_name": None,
         "master_telegram": None,
         "master_whatsapp": None,
+        "master_max": None,
     }
     assert "master_phone" not in res_empty.json()
 
@@ -107,7 +108,7 @@ def test_public_config_hides_master_phone(client: TestClient):
                     slot_step_minutes=15,
                     master_telegram="nail_master",
                     master_whatsapp="79991234567",
-                    master_phone="79990001122",
+                    master_max="https://max.ru/nail_master",
                 )
             )
             await session.commit()
@@ -123,6 +124,7 @@ def test_public_config_hides_master_phone(client: TestClient):
         "business_name": "Студия Нежность",
         "master_telegram": "nail_master",
         "master_whatsapp": "79991234567",
+        "master_max": "https://max.ru/nail_master",
     }
     assert "master_phone" not in data
 

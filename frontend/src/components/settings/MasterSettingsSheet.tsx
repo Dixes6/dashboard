@@ -31,7 +31,7 @@ const SettingsFormInner: React.FC<SettingsFormInnerProps> = ({ settings, onSaved
   const updateSettingsMutation = useUpdateSettings()
   const [masterTelegram, setMasterTelegram] = useState(settings.master_telegram ?? '')
   const [masterWhatsapp, setMasterWhatsapp] = useState(settings.master_whatsapp ?? '')
-  const [masterPhone, setMasterPhone] = useState(settings.master_phone ?? '')
+  const [masterMax, setMasterMax] = useState(settings.master_max ?? '')
   const [formError, setFormError] = useState<string | null>(null)
 
   const handleSave = async (e: React.FormEvent) => {
@@ -41,7 +41,7 @@ const SettingsFormInner: React.FC<SettingsFormInnerProps> = ({ settings, onSaved
       await updateSettingsMutation.mutateAsync({
         master_telegram: masterTelegram.trim() ? masterTelegram.trim() : null,
         master_whatsapp: masterWhatsapp.trim() ? masterWhatsapp.trim() : null,
-        master_phone: masterPhone.trim() ? masterPhone.trim() : null,
+        master_max: masterMax.trim() ? masterMax.trim() : null,
       })
       showToast('Контакты сохранены', 'success')
       onSaved()
@@ -68,19 +68,14 @@ const SettingsFormInner: React.FC<SettingsFormInnerProps> = ({ settings, onSaved
         maxLength={64}
       />
 
-      <div className="flex flex-col gap-1">
-        <Input
-          label="Телефон"
-          type="tel"
-          placeholder="+7 (999) 000-00-00"
-          value={masterPhone}
-          onChange={(e) => setMasterPhone(e.target.value)}
-          maxLength={32}
-        />
-        <span className="text-sm text-muted">
-          Сохраняется на будущее, клиентам сейчас не показывается
-        </span>
-      </div>
+      <Input
+        label="MAX"
+        type="url"
+        placeholder="https://max.ru/..."
+        value={masterMax}
+        onChange={(e) => setMasterMax(e.target.value)}
+        maxLength={255}
+      />
 
       {formError ? (
         <p role="alert" className="text-sm text-danger font-medium">
@@ -177,7 +172,7 @@ export const MasterSettingsSheet: React.FC<MasterSettingsSheetProps> = ({ isOpen
             </div>
           ) : settingsQuery.data ? (
             <SettingsFormInner
-              key={`${settingsQuery.data.id}-${settingsQuery.data.master_telegram ?? ''}-${settingsQuery.data.master_whatsapp ?? ''}-${settingsQuery.data.master_phone ?? ''}`}
+              key={`${settingsQuery.data.id}-${settingsQuery.data.master_telegram ?? ''}-${settingsQuery.data.master_whatsapp ?? ''}-${settingsQuery.data.master_max ?? ''}`}
               settings={settingsQuery.data}
               onSaved={() => {}}
             />

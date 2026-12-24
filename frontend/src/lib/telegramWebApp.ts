@@ -127,10 +127,15 @@ export function openExternalUrl(url: string): void {
 
 const ALLOWED_TELEGRAM_HOSTS = new Set(['t.me', 'telegram.me'])
 const ALLOWED_WHATSAPP_HOSTS = new Set(['wa.me', 'api.whatsapp.com', 'chat.whatsapp.com'])
+const ALLOWED_MAX_HOSTS = new Set(['max.ru', 'www.max.ru'])
 
-function sanitizeHttpsContactUrl(raw: string, allowedHosts: Set<string>): string | null {
+function sanitizeHttpsContactUrl(
+  raw: string,
+  allowedHosts: Set<string>,
+  requireScheme = false,
+): string | null {
   try {
-    const candidate = raw.includes('://') ? raw : `https://${raw}`
+    const candidate = requireScheme || raw.includes('://') ? raw : `https://${raw}`
     const parsed = new URL(candidate)
     if (parsed.protocol !== 'https:') return null
     if (parsed.username || parsed.password) return null
@@ -141,6 +146,13 @@ function sanitizeHttpsContactUrl(raw: string, allowedHosts: Set<string>): string
   } catch {
     return null
   }
+}
+
+export function buildMaxContactUrl(value: string | null | undefined): string | null {
+  if (!value) return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  return sanitizeHttpsContactUrl(trimmed, ALLOWED_MAX_HOSTS, true)
 }
 
 export function buildTelegramContactUrl(value: string | null | undefined): string | null {

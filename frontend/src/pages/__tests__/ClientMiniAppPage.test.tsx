@@ -177,6 +177,7 @@ describe('ClientMiniAppPage', () => {
       business_name: 'Студия теста',
       master_telegram: '@test_master',
       master_whatsapp: null,
+      master_max: 'https://max.ru/test_master',
     }
     const profile: ClientProfileResponse = {
       id: 2,
@@ -242,8 +243,9 @@ describe('ClientMiniAppPage', () => {
     expect(await screen.findAllByText('Комплекс маникюр')).toHaveLength(2)
     expect(screen.getByText('Нюдовый оттенок')).toBeTruthy()
 
-    // Рендерится только заданная ссылка Telegram (WhatsApp отсутствует)
+    // Рендерятся только заданные ссылки Telegram и MAX (WhatsApp отсутствует)
     expect(screen.getByRole('button', { name: 'Telegram' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'MAX' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'WhatsApp' })).toBeNull()
 
     // Отмена ближайшей записи с подтверждением

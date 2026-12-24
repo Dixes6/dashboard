@@ -543,7 +543,7 @@ def test_notifications_summary_and_read_endpoints(client: TestClient, test_user)
     assert client.post("/api/notifications/999999/read").status_code == 404
 
 
-def test_settings_master_contacts_and_public_config_privacy(client: TestClient, test_user):
+def test_settings_master_contacts_and_public_config(client: TestClient, test_user):
     _login(client, test_user)
 
     put_res = client.put(
@@ -552,20 +552,20 @@ def test_settings_master_contacts_and_public_config_privacy(client: TestClient, 
             "business_name": "Студия Эстет",
             "master_telegram": "  estet_nails  ",
             "master_whatsapp": "  79991112233  ",
-            "master_phone": "+7 (999) 111-22-33",
+            "master_max": "  https://max.ru/estet_nails  ",
         },
     )
     assert put_res.status_code == 200
     updated = put_res.json()
     assert updated["master_telegram"] == "estet_nails"
     assert updated["master_whatsapp"] == "79991112233"
-    assert updated["master_phone"] == "79991112233"
+    assert updated["master_max"] == "https://max.ru/estet_nails"
 
     get_res = client.get("/api/settings")
     assert get_res.status_code == 200
-    assert get_res.json()["master_phone"] == "79991112233"
+    assert get_res.json()["master_max"] == "https://max.ru/estet_nails"
 
-    # Публичный эндпоинт по-прежнему не отдаёт master_phone
+    # Публичный эндпоинт отдаёт Telegram, WhatsApp и MAX (и без master_phone)
     client.cookies.clear()
     pub_res = client.get("/api/client/config")
     assert pub_res.status_code == 200
@@ -574,6 +574,7 @@ def test_settings_master_contacts_and_public_config_privacy(client: TestClient, 
         "business_name": "Студия Эстет",
         "master_telegram": "estet_nails",
         "master_whatsapp": "79991112233",
+        "master_max": "https://max.ru/estet_nails",
     }
     assert "master_phone" not in pub_data
 
@@ -581,9 +582,9 @@ def test_settings_master_contacts_and_public_config_privacy(client: TestClient, 
     _login(client, test_user)
     clear_res = client.put(
         "/api/settings",
-        json={"master_telegram": "   ", "master_phone": ""},
+        json={"master_telegram": "   ", "master_max": ""},
     )
     assert clear_res.status_code == 200
     assert clear_res.json()["master_telegram"] is None
-    assert clear_res.json()["master_phone"] is None
+    assert clear_res.json()["master_max"] is None
     assert clear_res.json()["master_whatsapp"] == "79991112233"

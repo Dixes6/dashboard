@@ -132,7 +132,7 @@ def _serialize_appointment(
 
 
 async def get_public_client_config(db: AsyncSession) -> dict[str, str | None]:
-    """Возвращает публичную конфигурацию для экрана входа Mini App (без master_phone)."""
+    """Возвращает публичную конфигурацию для экрана входа Mini App."""
     result = await db.execute(select(Setting).where(Setting.id == 1))
     setting = result.scalar_one_or_none()
     if setting is None:
@@ -140,11 +140,13 @@ async def get_public_client_config(db: AsyncSession) -> dict[str, str | None]:
             "business_name": None,
             "master_telegram": None,
             "master_whatsapp": None,
+            "master_max": None,
         }
     return {
         "business_name": setting.business_name or None,
         "master_telegram": setting.master_telegram or None,
         "master_whatsapp": setting.master_whatsapp or None,
+        "master_max": setting.master_max or None,
     }
 
 

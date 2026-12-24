@@ -422,6 +422,7 @@ export const ClientMiniAppPage: React.FC = () => {
       <ClientContactBlock
         masterTelegram={configQuery.data?.master_telegram}
         masterWhatsapp={configQuery.data?.master_whatsapp}
+        masterMax={configQuery.data?.master_max}
       />
 
       <div className="flex justify-center pt-1">

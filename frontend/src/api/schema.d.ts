@@ -1120,6 +1120,8 @@ export interface components {
             master_telegram?: string | null;
             /** Master Whatsapp */
             master_whatsapp?: string | null;
+            /** Master Max */
+            master_max?: string | null;
         };
         /** ClientCreate */
         ClientCreate: {
@@ -1671,8 +1673,8 @@ export interface components {
             master_telegram?: string | null;
             /** Master Whatsapp */
             master_whatsapp?: string | null;
-            /** Master Phone */
-            master_phone?: string | null;
+            /** Master Max */
+            master_max?: string | null;
         };
         /** SettingUpdate */
         SettingUpdate: {
@@ -1686,8 +1688,8 @@ export interface components {
             master_telegram?: string | null;
             /** Master Whatsapp */
             master_whatsapp?: string | null;
-            /** Master Phone */
-            master_phone?: string | null;
+            /** Master Max */
+            master_max?: string | null;
         };
         /** SlotDayResponse */
         SlotDayResponse: {

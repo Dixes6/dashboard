@@ -114,9 +114,17 @@ def test_master_contact_url_allowlist(client: TestClient, test_user):
         json={
             "master_telegram": "https://t.me/valid_master",
             "master_whatsapp": "https://wa.me/79990001122",
+            "master_max": "https://max.ru/u/valid_master",
         },
     )
     assert ok_urls.status_code == 200
+    assert ok_urls.json()["master_max"] == "https://max.ru/u/valid_master"
+
+    ok_www_max = client.put(
+        "/api/settings",
+        json={"master_max": "https://www.max.ru/u/valid_master"},
+    )
+    assert ok_www_max.status_code == 200
 
     # Запрещённые схемы и домены -> 422
     for bad_tg in (
@@ -132,5 +140,19 @@ def test_master_contact_url_allowlist(client: TestClient, test_user):
         "javascript:alert(1)",
     ):
         assert client.put("/api/settings", json={"master_whatsapp": bad_wa}).status_code == 422
+
+    for bad_max in (
+        "http://max.ru/u/valid_master",
+        "https://evil.example/u/valid_master",
+        "javascript:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "max.ru/u/valid_master",
+    ):
+        assert client.put("/api/settings", json={"master_max": bad_max}).status_code == 422
+
+    # Пустая строка очищает master_max -> None
+    clear_max = client.put("/api/settings", json={"master_max": "   "})
+    assert clear_max.status_code == 200
+    assert clear_max.json()["master_max"] is None
 
 

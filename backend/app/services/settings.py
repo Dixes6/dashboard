@@ -54,8 +54,8 @@ async def update_settings(db: AsyncSession, data: SettingUpdate) -> Setting:
     if "master_whatsapp" in data.model_fields_set:
         settings_obj.master_whatsapp = data.master_whatsapp
 
-    if "master_phone" in data.model_fields_set:
-        settings_obj.master_phone = data.master_phone
+    if "master_max" in data.model_fields_set:
+        settings_obj.master_max = data.master_max
 
     await db.commit()
     await db.refresh(settings_obj)
