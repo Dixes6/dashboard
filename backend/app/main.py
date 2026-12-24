@@ -12,9 +12,11 @@ from app.api.finance import router as finance_router
 from app.api.health import router as health_router
 from app.api.incomes import router as incomes_router
 from app.api.notifications import router as notifications_router
+from app.api.push import router as push_router
 from app.api.services import router as services_router
 from app.api.settings import router as settings_router
 from app.api.stats import router as stats_router
+from app.api.telegram_webhook import router as telegram_webhook_router
 from app.api.work_windows import router as work_windows_router
 from app.core.config import settings
 
@@ -47,6 +49,10 @@ def create_app() -> FastAPI:
     )
     app_instance.include_router(
         notifications_router, prefix="/api/notifications", tags=["notifications"]
+    )
+    app_instance.include_router(push_router, prefix="/api/push", tags=["push"])
+    app_instance.include_router(
+        telegram_webhook_router, prefix="/api/telegram", tags=["telegram"]
     )
     app_instance.include_router(calendar_router, prefix="/api/calendar", tags=["calendar"])
     app_instance.include_router(

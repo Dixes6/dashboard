@@ -17,6 +17,7 @@ def test_all_routes_unauthorized_return_401(client: TestClient):
         "/api/client/config",
         "/api/client/auth/telegram",
         "/api/client/auth/logout",
+        "/api/telegram/webhook",
         "/docs",
         "/docs/oauth2-redirect",
         "/openapi.json",

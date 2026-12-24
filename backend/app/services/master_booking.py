@@ -20,6 +20,10 @@ from app.services.appointments import (
     get_appointment,
 )
 from app.services.settings import get_or_create_settings
+from app.services.telegram_bot import (
+    notify_client_booking_approved,
+    notify_client_booking_rejected,
+)
 
 
 class MasterBookingNotFoundError(Exception):
@@ -342,6 +346,16 @@ async def approve_booking_request(
     loaded_appt = await get_appointment(db, appointment.id)
     assert loaded_appt is not None
 
+    await notify_client_booking_approved(
+        chat_id=loaded_req.telegram_account.telegram_user_id,
+        starts_at_utc=loaded_req.starts_at,
+        tz_name=settings_obj.timezone,
+        service_names=[
+            s.name_snapshot for s in sorted(loaded_req.services, key=lambda item: item.position)
+        ],
+        total_price=loaded_req.list_price,
+    )
+
     return {
         "appointment": loaded_appt,
         "booking_request": _serialize_booking_request(loaded_req, settings_obj.timezone),
@@ -380,6 +394,14 @@ async def reject_booking_request(
     settings_obj = await get_or_create_settings(db)
     loaded_req = await _load_request_for_master(db, req.id)
     assert loaded_req is not None
+
+    await notify_client_booking_rejected(
+        chat_id=loaded_req.telegram_account.telegram_user_id,
+        starts_at_utc=loaded_req.starts_at,
+        tz_name=settings_obj.timezone,
+        reason=loaded_req.rejection_reason,
+    )
+
     return _serialize_booking_request(loaded_req, settings_obj.timezone)
 
 

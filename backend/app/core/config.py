@@ -32,10 +32,17 @@ class Settings(BaseSettings):
 
     # Telegram Mini App & Client Auth
     TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_WEBHOOK_SECRET: str = ""
+    MINI_APP_URL: str = ""
     TELEGRAM_INIT_DATA_MAX_AGE_SECONDS: int = 86400
     CLIENT_JWT_EXPIRE_DAYS: int = 30
     MAX_PENDING_REQUESTS_PER_ACCOUNT: int = 2
     CLIENT_COOKIE_NAME: str = "client_access_token"
+
+    # Web Push (VAPID)
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    VAPID_SUBJECT: str = ""
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod

@@ -8,3 +8,5 @@ asyncpg==0.32.0
 alembic==1.20.1
 argon2-cffi==25.1.0
 pyjwt==2.15.1
+httpx==0.28.1
+pywebpush==2.5.0

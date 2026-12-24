@@ -25,6 +25,7 @@ from app.models.work_window import WorkWindow
 from app.services.appointments import APPOINTMENT_LOCK_KEY
 from app.services.settings import get_or_create_settings
 from app.services.slots import load_active_services_ordered, work_windows_to_utc_intervals
+from app.services.web_push import send_push_to_masters
 
 
 class ClientBookingConflictError(Exception):
@@ -328,16 +329,19 @@ async def create_booking_request(
 
     local_dt = from_utc(starts_at_utc, tz_name)
     services_str = ", ".join(s.name for s in services)
+    push_title = f"Новая заявка: {account.name}"[:255]
+    push_body = f"{local_dt.strftime('%d.%m.%Y')} в {local_dt.strftime('%H:%M')} · {services_str}"
     db.add(
         MasterNotification(
             type=MasterNotificationType.BOOKING_REQUEST_CREATED,
-            title=f"Новая заявка: {account.name}"[:255],
-            body=f"{local_dt.strftime('%d.%m.%Y')} в {local_dt.strftime('%H:%M')} · {services_str}",
+            title=push_title,
+            body=push_body,
             booking_request_id=booking_request.id,
         )
     )
 
     await db.commit()
+    await send_push_to_masters(db, title=push_title, body=push_body, url="/")
 
     loaded = await _load_booking_request(db, booking_request.id)
     assert loaded is not None
@@ -493,16 +497,19 @@ async def cancel_client_appointment(
     services_str = ", ".join(s.name_snapshot for s in services)
     client_label = account.name or "Клиент"
 
+    push_title = f"Отмена записи: {client_label}"[:255]
+    push_body = f"{local_dt.strftime('%d.%m.%Y')} в {local_dt.strftime('%H:%M')} · {services_str}"
     db.add(
         MasterNotification(
             type=MasterNotificationType.APPOINTMENT_CANCELLED_BY_CLIENT,
-            title=f"Отмена записи: {client_label}"[:255],
-            body=f"{local_dt.strftime('%d.%m.%Y')} в {local_dt.strftime('%H:%M')} · {services_str}",
+            title=push_title,
+            body=push_body,
             appointment_id=appt.id,
         )
     )
 
     await db.commit()
+    await send_push_to_masters(db, title=push_title, body=push_body, url="/")
 
     notes_result = await db.execute(
         select(BookingRequest.note)

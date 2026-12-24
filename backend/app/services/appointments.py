@@ -29,6 +29,7 @@ from app.services.clients import (
     load_latest_telegram_accounts_by_client_ids,
 )
 from app.services.settings import get_or_create_settings
+from app.services.telegram_bot import notify_client_manual_appointment_created
 
 APPOINTMENT_LOCK_KEY = 42_424_242
 
@@ -290,7 +291,26 @@ async def create_appointment(
 
     loaded = await _load_appointment(db, appointment.id)
     tg_map = await load_latest_telegram_accounts_by_client_ids(db, [loaded.client_id])
-    return _build_appointment_dict(loaded, tz_name, warnings, tg_map.get(loaded.client_id))
+    tg_account = tg_map.get(loaded.client_id)
+
+    if (
+        tg_account is not None
+        and loaded.status == AppointmentStatus.SCHEDULED
+        and loaded.source == AppointmentSource.MANUAL
+        and loaded.starts_at > datetime.now(timezone.utc)
+    ):
+        await notify_client_manual_appointment_created(
+            chat_id=tg_account.telegram_user_id,
+            starts_at_utc=loaded.starts_at,
+            tz_name=tz_name,
+            service_names=[
+                s.name_snapshot
+                for s in sorted(loaded.appointment_services, key=lambda item: item.position)
+            ],
+            total_price=loaded.final_price,
+        )
+
+    return _build_appointment_dict(loaded, tz_name, warnings, tg_account)
 
 
 async def get_appointment(db: AsyncSession, appointment_id: int) -> dict[str, Any] | None:
