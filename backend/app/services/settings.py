@@ -13,7 +13,7 @@ async def get_or_create_settings(db: AsyncSession) -> Setting:
         pg_insert(Setting)
         .values(
             id=1,
-            business_name="Студия маникюра",
+            business_name="",
             timezone="Europe/Moscow",
             slot_step_minutes=15,
         )

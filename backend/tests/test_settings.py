@@ -15,7 +15,7 @@ def test_settings_auto_created_on_first_get(client: TestClient, test_user):
     res = client.get("/api/settings")
     assert res.status_code == 200
     data = res.json()
-    assert data["business_name"] == "Студия маникюра"
+    assert data["business_name"] == ""
     assert data["timezone"] == "Europe/Moscow"
     assert data["slot_step_minutes"] == 15
 
