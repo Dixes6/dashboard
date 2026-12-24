@@ -18,3 +18,34 @@
 		file_server
 	}
 }
+
+{$BOOKING_DOMAIN} {
+	encode gzip zstd
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"
+	}
+
+	redir / /book 302
+
+	handle /api/client/* {
+		reverse_proxy backend:8000
+	}
+
+	handle /api/health {
+		reverse_proxy backend:8000
+	}
+
+	handle /api/* {
+		respond 404
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
