@@ -92,6 +92,7 @@ class ApproveBookingRequest(BaseModel):
     new_client: ApproveNewClientData | None = None
     master_note: str | None = Field(default=None, max_length=2000)
     force: bool = False
+    confirm_relink: bool = False
 
     @model_validator(mode="after")
     def validate_client_choice(self) -> "ApproveBookingRequest":

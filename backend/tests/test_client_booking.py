@@ -593,3 +593,65 @@ def test_bookings_list_privacy_no_dup_and_appointment_cancel(client: TestClient)
             assert "Дарья" in items[0].title
 
     asyncio.run(_check_cancel_notification())
+
+
+def test_client_portal_input_limits_and_non_ascii_init_data(client: TestClient):
+    import asyncio
+
+    from app.core.telegram_auth import TelegramAuthError, verify_telegram_init_data
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(Setting(id=1, business_name="Студия", timezone="Europe/Moscow"))
+            tg = TelegramAccount(
+                telegram_user_id=2002,
+                name="Тест",
+                phone="79992000002",
+            )
+            session.add(tg)
+            await session.commit()
+            return tg.id
+
+    tg_id = asyncio.run(_seed())
+
+    # Не-ASCII hash в initData -> TelegramAuthError (без TypeError)
+    with pytest.raises(TelegramAuthError):
+        verify_telegram_init_data(
+            "auth_date=1700000000&user=%7B%22id%22%3A1%7D&hash=%D1%82%D0%B5%D1%81%D1%82",
+            "123:TOKEN",
+            86400,
+        )
+
+    # Слишком длинный init_data -> 422
+    res_long_init = client.post(
+        "/api/client/auth/telegram",
+        json={"init_data": "a" * 8193},
+    )
+    assert res_long_init.status_code == 422
+
+    _client_login(client, tg_id)
+
+    # Больше 20 service_ids в GET /api/client/slots -> 422
+    many_ids = [("service_ids", str(i)) for i in range(1, 22)]
+    today_iso = date.today().isoformat()
+    res_slots = client.get(
+        "/api/client/slots",
+        params=many_ids + [("date_from", today_iso), ("date_to", today_iso)],
+    )
+    assert res_slots.status_code == 422
+
+    # Больше 20 service_ids в POST /api/client/booking-requests -> 422
+    future_iso = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+    res_req_many = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": list(range(1, 22)), "starts_at": future_iso},
+    )
+    assert res_req_many.status_code == 422
+
+    # Заявка дальше +90 дней -> 422
+    far_future_iso = (datetime.now(timezone.utc) + timedelta(days=95)).isoformat()
+    res_req_far = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": [1], "starts_at": far_future_iso},
+    )
+    assert res_req_far.status_code == 422

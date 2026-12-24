@@ -947,6 +947,11 @@ export interface components {
              * @default false
              */
             force: boolean;
+            /**
+             * Confirm Relink
+             * @default false
+             */
+            confirm_relink: boolean;
         };
         /** ApproveBookingRequestResponse */
         ApproveBookingRequestResponse: {

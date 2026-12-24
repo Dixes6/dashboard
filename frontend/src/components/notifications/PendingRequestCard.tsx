@@ -8,6 +8,7 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react'
+import { ApiError } from '../../api/client'
 import { NeedsConfirmationError, type NeedsConfirmationDetail } from '../../api/appointments'
 import { useClients } from '../../api/clients'
 import {
@@ -89,9 +90,11 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [conflictDetail, setConflictDetail] = useState<NeedsConfirmationDetail | null>(null)
+  const [relinkWarning, setRelinkWarning] = useState<string | null>(null)
   const [pendingApprovePayload, setPendingApprovePayload] = useState<ApproveBookingRequest | null>(
     null,
   )
+  const [phoneMatchConfirmed, setPhoneMatchConfirmed] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const totalDuration = useMemo(
@@ -121,6 +124,7 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
         client_id: selectedClient.id,
         master_note: cleanMasterNote,
         force,
+        confirm_relink: false,
       }
     }
 
@@ -138,13 +142,22 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
       },
       master_note: cleanMasterNote,
       force,
+      confirm_relink: false,
     }
   }
 
-  const handleApprove = async (force = false) => {
-    const payload = force && pendingApprovePayload
-      ? { ...pendingApprovePayload, force: true }
-      : buildApprovePayload(force)
+  const handleApprove = async (options?: { force?: boolean; confirmRelink?: boolean }) => {
+    const force = options?.force ?? false
+    const confirmRelink = options?.confirmRelink ?? false
+
+    const payload =
+      (force || confirmRelink) && pendingApprovePayload
+        ? {
+            ...pendingApprovePayload,
+            force: pendingApprovePayload.force || force,
+            confirm_relink: pendingApprovePayload.confirm_relink || confirmRelink,
+          }
+        : buildApprovePayload(force)
 
     if (!payload) return
     setActionError(null)
@@ -152,14 +165,28 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
     try {
       await approveMutation.mutateAsync({ id: request.id, payload })
       setConflictDetail(null)
+      setRelinkWarning(null)
       setPendingApprovePayload(null)
       showToast('Заявка подтверждена', 'success')
     } catch (err) {
       if (err instanceof NeedsConfirmationError) {
         setConflictDetail(err.detail)
+        setRelinkWarning(null)
+        setPendingApprovePayload(payload)
+      } else if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        err.rawDetail &&
+        typeof err.rawDetail === 'object' &&
+        'code' in err.rawDetail &&
+        (err.rawDetail as { code?: unknown }).code === 'relink_confirmation_required'
+      ) {
+        setRelinkWarning(err.detail)
+        setConflictDetail(null)
         setPendingApprovePayload(payload)
       } else {
-        const message = err instanceof Error && err.message ? err.message : 'Не удалось подтвердить заявку'
+        const message =
+          err instanceof Error && err.message ? err.message : 'Не удалось подтвердить заявку'
         setActionError(message)
       }
     }
@@ -182,7 +209,8 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
   }
 
   const isBusy = approveMutation.isPending || rejectMutation.isPending
-  const matchLabel = matchType === 'linked' ? 'Привязан' : 'Найден по телефону'
+  const isPhoneSingleMatch = mode === 'matched' && matchType === 'phone_single'
+  const needsPhoneConfirmation = isPhoneSingleMatch && !phoneMatchConfirmed
 
   return (
     <Card className="p-4 flex flex-col gap-3 border-primary/30">
@@ -237,40 +265,93 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
 
       {/* Привязка клиента */}
       {mode === 'matched' && selectedClient ? (
-        <div className="p-3 rounded-btn bg-success-soft/60 border border-success/30 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-sm font-semibold text-success-ink inline-flex items-center gap-1.5">
-              <UserCheck className="w-4 h-4 shrink-0" />
-              <span>{matchLabel}</span>
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('link')
-                  setActionError(null)
-                }}
-                className="text-sm font-semibold text-primary-ink underline cursor-pointer min-h-[44px] px-1"
-              >
-                Сменить
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('create')
-                  setActionError(null)
-                }}
-                className="text-sm font-semibold text-muted underline cursor-pointer min-h-[44px] px-1"
-              >
-                Новый
-              </button>
+        matchType === 'linked' ? (
+          <div className="p-3 rounded-btn bg-success-soft/60 border border-success/30 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-sm font-semibold text-success-ink inline-flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4 shrink-0" />
+                <span>Привязан</span>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('link')
+                    setActionError(null)
+                  }}
+                  className="text-sm font-semibold text-primary-ink underline cursor-pointer min-h-[44px] px-1"
+                >
+                  Сменить
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('create')
+                    setActionError(null)
+                  }}
+                  className="text-sm font-semibold text-muted underline cursor-pointer min-h-[44px] px-1"
+                >
+                  Новый
+                </button>
+              </div>
             </div>
+            <div className="text-sm font-semibold text-text">{selectedClient.name}</div>
+            {selectedClient.phone ? (
+              <div className="text-sm text-muted">{formatPhone(selectedClient.phone)}</div>
+            ) : null}
           </div>
-          <div className="text-sm font-semibold text-text">{selectedClient.name}</div>
-          {selectedClient.phone ? (
-            <div className="text-sm text-muted">{formatPhone(selectedClient.phone)}</div>
-          ) : null}
-        </div>
+        ) : (
+          <div className="p-3 rounded-btn bg-accent/15 border border-accent/50 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-sm font-semibold text-text inline-flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-accent shrink-0" />
+                <span>Совпадение по телефону</span>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('link')
+                    setPhoneMatchConfirmed(false)
+                    setActionError(null)
+                  }}
+                  className="text-sm font-semibold text-primary-ink underline cursor-pointer min-h-[44px] px-1"
+                >
+                  Сменить
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('create')
+                    setPhoneMatchConfirmed(false)
+                    setActionError(null)
+                  }}
+                  className="text-sm font-semibold text-muted underline cursor-pointer min-h-[44px] px-1"
+                >
+                  Новый
+                </button>
+              </div>
+            </div>
+            <p className="text-sm text-muted leading-snug">
+              Телефон введён вручную — убедитесь, что это именно этот клиент
+            </p>
+            <div className="text-sm font-semibold text-text">{selectedClient.name}</div>
+            {selectedClient.phone ? (
+              <div className="text-sm text-muted">{formatPhone(selectedClient.phone)}</div>
+            ) : null}
+            <label className="flex items-center gap-2.5 pt-1 min-h-[44px] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={phoneMatchConfirmed}
+                onChange={(e) => setPhoneMatchConfirmed(e.target.checked)}
+                className="w-5 h-5 accent-primary rounded shrink-0 cursor-pointer"
+              />
+              <span className="text-sm font-medium text-text">
+                Подтверждаю, что это нужный клиент
+              </span>
+            </label>
+          </div>
+        )
       ) : (
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 p-1 rounded-btn bg-border/50 border border-border">
@@ -436,7 +517,7 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
               type="button"
               variant="primary"
               loading={approveMutation.isPending}
-              onClick={() => handleApprove(true)}
+              onClick={() => handleApprove({ force: true })}
               className="min-h-[44px] h-11 px-3 text-sm"
             >
               Всё равно подтвердить
@@ -447,6 +528,42 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
               disabled={approveMutation.isPending}
               onClick={() => {
                 setConflictDetail(null)
+                setPendingApprovePayload(null)
+              }}
+              className="min-h-[44px] h-11 px-3 text-sm"
+            >
+              Отмена
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Предупреждение о перепривязке Telegram-аккаунта (409 relink_confirmation_required) */}
+      {relinkWarning ? (
+        <div
+          role="alert"
+          className="p-3 rounded-btn bg-accent/15 border border-accent/50 flex flex-col gap-2.5"
+        >
+          <div className="flex items-start gap-2 text-sm text-text">
+            <AlertTriangle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+            <span>{relinkWarning}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="primary"
+              loading={approveMutation.isPending}
+              onClick={() => handleApprove({ confirmRelink: true })}
+              className="min-h-[44px] h-11 px-3 text-sm"
+            >
+              Перепривязать
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={approveMutation.isPending}
+              onClick={() => {
+                setRelinkWarning(null)
                 setPendingApprovePayload(null)
               }}
               className="min-h-[44px] h-11 px-3 text-sm"
@@ -505,14 +622,14 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
         </p>
       ) : null}
 
-      {!conflictDetail && !isRejectOpen ? (
+      {!conflictDetail && !relinkWarning && !isRejectOpen ? (
         <div className="grid grid-cols-2 gap-2 pt-1">
           <Button
             type="button"
             variant="primary"
-            disabled={isBusy || (mode === 'link' && !selectedClient)}
+            disabled={isBusy || needsPhoneConfirmation || (mode === 'link' && !selectedClient)}
             loading={approveMutation.isPending}
-            onClick={() => handleApprove(false)}
+            onClick={() => handleApprove()}
             className="min-h-[44px] h-11 px-3 text-sm"
           >
             Подтвердить

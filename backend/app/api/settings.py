@@ -16,6 +16,7 @@ async def get_settings(
     _current_user: User = Depends(get_current_user),
 ):
     settings_obj = await get_or_create_settings(db)
+    await db.commit()
     return settings_obj
 
 

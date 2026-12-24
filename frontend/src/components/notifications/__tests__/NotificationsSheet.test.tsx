@@ -151,18 +151,28 @@ describe('NotificationsSheet', () => {
 
     renderSheet()
 
-    expect(await screen.findByText('Найден по телефону')).toBeTruthy()
+    expect(await screen.findByText('Совпадение по телефону')).toBeTruthy()
+    expect(
+      screen.getByText('Телефон введён вручную — убедитесь, что это именно этот клиент'),
+    ).toBeTruthy()
     expect(screen.getByText('Покрытие нюд')).toBeTruthy()
+
+    const approveButton = screen.getByRole('button', { name: 'Подтвердить' }) as HTMLButtonElement
+    expect(approveButton.disabled).toBe(true)
+
+    fireEvent.click(screen.getByLabelText('Подтверждаю, что это нужный клиент'))
+    expect(approveButton.disabled).toBe(false)
 
     const masterNoteInput = screen.getByLabelText(/Личная заметка к записи/)
     fireEvent.change(masterNoteInput, { target: { value: 'Уточнить цвет базы' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить' }))
+    fireEvent.click(approveButton)
 
     await waitFor(() => {
       expect(approvedBody).toEqual({
         client_id: 7,
         master_note: 'Уточнить цвет базы',
         force: false,
+        confirm_relink: false,
       })
     })
 

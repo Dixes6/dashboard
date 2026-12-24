@@ -247,6 +247,8 @@ async def create_booking_request(
     now_utc = datetime.now(timezone.utc)
     if starts_at_utc <= now_utc:
         raise ValueError("Нельзя создать заявку на прошедшее время")
+    if starts_at_utc > now_utc + timedelta(days=90):
+        raise ValueError("Нельзя создать заявку позже чем на 90 дней вперёд")
 
     total_duration = sum(s.duration_minutes for s in services)
     ends_at_utc = compute_ends_at(starts_at_utc, total_duration)

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_DAYS: int = 30
     COOKIE_SECURE: bool | None = None
-    COOKIE_SAMESITE: str = "lax"
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
     COOKIE_NAME: str = "access_token"
 
     # Telegram Mini App & Client Auth
@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     CLIENT_JWT_EXPIRE_DAYS: int = 30
     MAX_PENDING_REQUESTS_PER_ACCOUNT: int = 2
     CLIENT_COOKIE_NAME: str = "client_access_token"
+    CLIENT_COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 
     # Web Push (VAPID)
     VAPID_PUBLIC_KEY: str = ""

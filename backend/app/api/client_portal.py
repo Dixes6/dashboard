@@ -1,14 +1,14 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_client_account
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import create_client_access_token
+from app.core.security import client_auth_rate_limiter, create_client_access_token
 from app.core.telegram_auth import TelegramAuthError, verify_telegram_init_data
 from app.models.service import Service
 from app.models.telegram_account import TelegramAccount
@@ -50,10 +50,18 @@ async def get_config(db: DbSession):
 
 @router.post("/auth/telegram", response_model=ClientProfileResponse)
 async def auth_telegram(
+    request: Request,
     payload: TelegramAuthRequest,
     response: Response,
     db: DbSession,
 ):
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    if client_auth_rate_limiter.is_blocked(client_ip):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Слишком много попыток входа. Попробуйте позже.",
+        )
+
     try:
         tg_user = verify_telegram_init_data(
             init_data=payload.init_data,
@@ -61,20 +69,24 @@ async def auth_telegram(
             max_age_seconds=settings.TELEGRAM_INIT_DATA_MAX_AGE_SECONDS,
         )
     except TelegramAuthError as exc:
+        client_auth_rate_limiter.record_failed_attempt(client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc),
         ) from None
 
+    client_auth_rate_limiter.reset(client_ip)
     account, _ = await authenticate_telegram_account(db, tg_user)
     token = create_client_access_token(account.id)
+    client_samesite = settings.CLIENT_COOKIE_SAMESITE
+    client_secure = True if client_samesite == "none" else bool(settings.COOKIE_SECURE)
     response.set_cookie(
         key=settings.CLIENT_COOKIE_NAME,
         value=token,
         max_age=settings.CLIENT_JWT_EXPIRE_DAYS * 86400,
         httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite=settings.COOKIE_SAMESITE,
+        secure=client_secure,
+        samesite=client_samesite,
         path="/",
     )
     return serialize_client_profile(account)
@@ -82,11 +94,13 @@ async def auth_telegram(
 
 @router.post("/auth/logout")
 async def logout(response: Response):
+    client_samesite = settings.CLIENT_COOKIE_SAMESITE
+    client_secure = True if client_samesite == "none" else bool(settings.COOKIE_SECURE)
     response.delete_cookie(
         key=settings.CLIENT_COOKIE_NAME,
         httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite=settings.COOKIE_SAMESITE,
+        secure=client_secure,
+        samesite=client_samesite,
         path="/",
     )
     return {"status": "ok"}
@@ -135,7 +149,7 @@ async def get_services(
 async def get_slots(
     _account: CurrentClientAccount,
     db: DbSession,
-    service_ids: Annotated[list[int], Query(min_length=1)],
+    service_ids: Annotated[list[int], Query(min_length=1, max_length=20)],
     date_from: date,
     date_to: date,
 ):

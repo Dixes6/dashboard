@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.time_utils import from_utc
 
 logger = logging.getLogger(__name__)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 TELEGRAM_API_BASE = "https://api.telegram.org"
 TELEGRAM_TIMEOUT_SECONDS = 5.0
@@ -57,7 +58,7 @@ async def send_telegram_message(
         logger.warning(
             "Не удалось отправить сообщение в Telegram chat_id=%s: %s",
             chat_id,
-            exc,
+            type(exc).__name__,
         )
         return False
 
@@ -124,7 +125,10 @@ async def handle_telegram_update(update: dict[str, Any]) -> None:
     if not isinstance(text, str):
         return
 
-    command = text.strip().split(maxsplit=1)[0].split("@", maxsplit=1)[0]
+    parts = text.strip().split(maxsplit=1)
+    if not parts:
+        return
+    command = parts[0].split("@", maxsplit=1)[0]
     if command != "/start":
         return
 

@@ -125,16 +125,32 @@ export function openExternalUrl(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
+const ALLOWED_TELEGRAM_HOSTS = new Set(['t.me', 'telegram.me'])
+const ALLOWED_WHATSAPP_HOSTS = new Set(['wa.me', 'api.whatsapp.com', 'chat.whatsapp.com'])
+
+function sanitizeHttpsContactUrl(raw: string, allowedHosts: Set<string>): string | null {
+  try {
+    const candidate = raw.includes('://') ? raw : `https://${raw}`
+    const parsed = new URL(candidate)
+    if (parsed.protocol !== 'https:') return null
+    if (parsed.username || parsed.password) return null
+    if (parsed.port && parsed.port !== '443') return null
+    const host = parsed.hostname.replace(/\.+$/, '').toLowerCase()
+    if (!allowedHosts.has(host)) return null
+    return parsed.toString()
+  } catch {
+    return null
+  }
+}
+
 export function buildTelegramContactUrl(value: string | null | undefined): string | null {
   if (!value) return null
   const trimmed = value.trim()
   if (!trimmed) return null
 
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed
-  }
-  if (/^(t\.me|telegram\.me)\//i.test(trimmed)) {
-    return `https://${trimmed}`
+  const lower = trimmed.toLowerCase()
+  if (trimmed.includes(':') || lower.startsWith('t.me/') || lower.startsWith('telegram.me/')) {
+    return sanitizeHttpsContactUrl(trimmed, ALLOWED_TELEGRAM_HOSTS)
   }
 
   const username = trimmed.replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '')
@@ -147,11 +163,14 @@ export function buildWhatsAppContactUrl(value: string | null | undefined): strin
   const trimmed = value.trim()
   if (!trimmed) return null
 
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed
-  }
-  if (/^wa\.me\//i.test(trimmed)) {
-    return `https://${trimmed}`
+  const lower = trimmed.toLowerCase()
+  if (
+    trimmed.includes(':') ||
+    lower.startsWith('wa.me/') ||
+    lower.startsWith('api.whatsapp.com/') ||
+    lower.startsWith('chat.whatsapp.com/')
+  ) {
+    return sanitizeHttpsContactUrl(trimmed, ALLOWED_WHATSAPP_HOSTS)
   }
 
   let digits = trimmed.replace(/\D/g, '')

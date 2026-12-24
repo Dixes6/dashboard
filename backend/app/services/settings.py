@@ -20,7 +20,7 @@ async def get_or_create_settings(db: AsyncSession) -> Setting:
         .on_conflict_do_nothing(index_elements=["id"])
     )
     await db.execute(stmt)
-    await db.commit()
+    await db.flush()
 
     result = await db.execute(select(Setting).where(Setting.id == 1))
     settings_obj = result.scalar_one()

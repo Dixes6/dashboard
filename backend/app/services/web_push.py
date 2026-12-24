@@ -13,6 +13,9 @@ from app.models.push_subscription import PushSubscription
 
 logger = logging.getLogger(__name__)
 
+MAX_PUSH_SUBSCRIPTIONS_PER_USER = 10
+WEB_PUSH_TIMEOUT_SECONDS = 5
+
 
 def is_web_push_enabled() -> bool:
     return bool(settings.VAPID_PUBLIC_KEY.strip() and settings.VAPID_PRIVATE_KEY.strip())
@@ -29,6 +32,7 @@ def _send_single_webpush(
         vapid_private_key=settings.VAPID_PRIVATE_KEY,
         vapid_claims={"sub": settings.VAPID_SUBJECT},
         ttl=3600,
+        timeout=WEB_PUSH_TIMEOUT_SECONDS,
     )
 
 
@@ -60,6 +64,18 @@ async def upsert_push_subscription(
         )
     )
     await db.execute(stmt)
+    await db.flush()
+
+    sub_ids_result = await db.execute(
+        select(PushSubscription.id)
+        .where(PushSubscription.user_id == user_id)
+        .order_by(PushSubscription.created_at.desc(), PushSubscription.id.desc())
+        .offset(MAX_PUSH_SUBSCRIPTIONS_PER_USER)
+    )
+    stale_ids = list(sub_ids_result.scalars().all())
+    if stale_ids:
+        await db.execute(delete(PushSubscription).where(PushSubscription.id.in_(stale_ids)))
+
     await db.commit()
 
 

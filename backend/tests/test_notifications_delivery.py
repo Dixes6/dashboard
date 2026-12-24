@@ -319,8 +319,8 @@ def test_web_push_endpoints_upsert_and_unsubscribe(
     )
     assert res_bad.status_code == 422
 
-    # Subscribe + upsert того же endpoint
-    ep = "https://push.example/sub-1"
+    # Subscribe + upsert того же endpoint (валидный allowlist-хост)
+    ep = "https://fcm.googleapis.com/fcm/send/sub-1"
     res_sub1 = client.post(
         "/api/push/subscribe",
         json={
@@ -356,6 +356,76 @@ def test_web_push_endpoints_upsert_and_unsubscribe(
     assert res_unsub.status_code == 200
     assert res_unsub.json()["deleted"] is True
     assert asyncio.run(_get_subs()) == []
+
+
+def test_web_push_ssrf_and_subscription_limit(
+    client: TestClient,
+    test_user,
+):
+    _login(client, test_user)
+
+    bad_endpoints = [
+        "http://fcm.googleapis.com/fcm/send/1",
+        "https://127.0.0.1/push",
+        "https://evil.example/push",
+        "https://fcm.googleapis.com:8443/fcm/send/1",
+        "https://user:pass@fcm.googleapis.com/fcm/send/1",
+        "https://push.apple.com/1",
+    ]
+    for bad_ep in bad_endpoints:
+        res = client.post(
+            "/api/push/subscribe",
+            json={"endpoint": bad_ep, "keys": {"p256dh": "k", "auth": "a"}},
+        )
+        assert res.status_code == 422, f"Ожидался 422 для {bad_ep}"
+
+    # Лимит 10 подписок на пользователя: 12 подписок -> остаются 10 самых свежих
+    for idx in range(12):
+        res_ok = client.post(
+            "/api/push/subscribe",
+            json={
+                "endpoint": f"https://fcm.googleapis.com/fcm/send/device-{idx}",
+                "keys": {"p256dh": "k", "auth": "a"},
+            },
+        )
+        assert res_ok.status_code == 200
+
+    async def _get_endpoints():
+        async with async_test_session_maker() as session:
+            res = await session.execute(select(PushSubscription.endpoint))
+            return set(res.scalars().all())
+
+    endpoints = asyncio.run(_get_endpoints())
+    assert len(endpoints) == 10
+    assert "https://fcm.googleapis.com/fcm/send/device-0" not in endpoints
+    assert "https://fcm.googleapis.com/fcm/send/device-1" not in endpoints
+    assert "https://fcm.googleapis.com/fcm/send/device-11" in endpoints
+
+
+def test_telegram_webhook_non_ascii_secret_and_bad_json(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", "super-secret")
+
+    # Не-ASCII заголовок (переданный байтами latin-1) не должен падать в 500
+    res_non_ascii = client.post(
+        "/api/telegram/webhook",
+        headers={b"X-Telegram-Bot-Api-Secret-Token": b"\xe9\xe0\xf1"},
+        json={"message": {"text": "/start", "chat": {"id": 42}}},
+    )
+    assert res_non_ascii.status_code == 403
+
+    # Битый JSON -> 400
+    res_bad_json = client.post(
+        "/api/telegram/webhook",
+        headers={
+            "X-Telegram-Bot-Api-Secret-Token": "super-secret",
+            "Content-Type": "application/json",
+        },
+        content=b"{not-valid-json",
+    )
+    assert res_bad_json.status_code == 400
 
 
 def test_web_push_triggers_and_cleans_410_gone(

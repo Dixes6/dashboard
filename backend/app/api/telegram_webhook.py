@@ -19,13 +19,23 @@ async def telegram_webhook(request: Request):
         )
 
     received_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-    if not hmac.compare_digest(received_secret, expected_secret):
+    if not hmac.compare_digest(
+        received_secret.encode("utf-8"),
+        expected_secret.encode("utf-8"),
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Неверный секретный токен webhook",
         )
 
-    payload: Any = await request.json()
+    try:
+        payload: Any = await request.json()
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Некорректный JSON",
+        ) from None
+
     if isinstance(payload, dict):
         await handle_telegram_update(payload)
 

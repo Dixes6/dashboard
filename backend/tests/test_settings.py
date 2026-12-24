@@ -96,3 +96,41 @@ def test_settings_singleton_constraint(client: TestClient, test_user):
                 )
 
 
+def test_master_contact_url_allowlist(client: TestClient, test_user):
+    _login_as_owner(client, test_user)
+
+    # Разрешённые короткие значения и HTTPS-ссылки
+    ok_res = client.put(
+        "/api/settings",
+        json={
+            "master_telegram": "@valid_master",
+            "master_whatsapp": "+79990001122",
+        },
+    )
+    assert ok_res.status_code == 200
+
+    ok_urls = client.put(
+        "/api/settings",
+        json={
+            "master_telegram": "https://t.me/valid_master",
+            "master_whatsapp": "https://wa.me/79990001122",
+        },
+    )
+    assert ok_urls.status_code == 200
+
+    # Запрещённые схемы и домены -> 422
+    for bad_tg in (
+        "http://t.me/valid_master",
+        "https://evil.example/valid_master",
+        "javascript:alert(1)",
+    ):
+        assert client.put("/api/settings", json={"master_telegram": bad_tg}).status_code == 422
+
+    for bad_wa in (
+        "http://wa.me/79990001122",
+        "https://evil.example/79990001122",
+        "javascript:alert(1)",
+    ):
+        assert client.put("/api/settings", json={"master_whatsapp": bad_wa}).status_code == 422
+
+

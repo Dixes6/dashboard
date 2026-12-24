@@ -1,7 +1,9 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+MAX_BOOKING_DAYS_AHEAD = 90
 
 
 class ClientConfigResponse(BaseModel):
@@ -11,7 +13,7 @@ class ClientConfigResponse(BaseModel):
 
 
 class TelegramAuthRequest(BaseModel):
-    init_data: str = Field(..., min_length=1)
+    init_data: str = Field(..., min_length=1, max_length=8192)
 
 
 class ClientProfileResponse(BaseModel):
@@ -87,6 +89,16 @@ class ClientBookingsResponse(BaseModel):
 
 
 class ClientBookingRequestCreate(BaseModel):
-    service_ids: list[int] = Field(..., min_length=1)
+    service_ids: list[int] = Field(..., min_length=1, max_length=20)
     starts_at: datetime
     note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("starts_at")
+    @classmethod
+    def validate_starts_at_horizon(cls, value: datetime) -> datetime:
+        now = datetime.now(timezone.utc) if value.tzinfo is not None else datetime.now()
+        if value > now + timedelta(days=MAX_BOOKING_DAYS_AHEAD):
+            raise ValueError(
+                f"Нельзя создать заявку позже чем на {MAX_BOOKING_DAYS_AHEAD} дней вперёд"
+            )
+        return value

@@ -53,7 +53,7 @@ def verify_telegram_init_data(
         hashlib.sha256,
     ).hexdigest()
 
-    if not hmac.compare_digest(computed_hash, received_hash):
+    if not hmac.compare_digest(computed_hash.encode("utf-8"), received_hash.encode("utf-8")):
         raise TelegramAuthError("Неверная подпись initData")
 
     raw_auth_date = pairs.get("auth_date")

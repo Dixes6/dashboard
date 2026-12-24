@@ -13,6 +13,7 @@ from app.models.appointment_service import AppointmentService
 from app.models.booking_request import BookingRequest, BookingRequestStatus
 from app.models.client import Client
 from app.models.master_notification import MasterNotification
+from app.models.telegram_account import TelegramAccount
 from app.schemas.master_booking import ApproveBookingRequest
 from app.services.appointments import (
     APPOINTMENT_LOCK_KEY,
@@ -274,8 +275,41 @@ async def approve_booking_request(
         client = client_res.scalar_one_or_none()
         if client is None:
             raise ValueError(f"Клиент с id={data.client_id} не найден")
+
+        current_client_id = req.telegram_account.client_id
+        if (
+            current_client_id is not None
+            and current_client_id != client.id
+            and not data.confirm_relink
+        ):
+            await db.rollback()
+            raise MasterBookingConflictError(
+                "К этому Telegram-аккаунту уже привязан другой клиент. Подтвердите перепривязку.",
+                code="relink_confirmation_required",
+            )
+
+        other_tg_res = await db.execute(
+            select(TelegramAccount.id)
+            .where(
+                TelegramAccount.client_id == client.id,
+                TelegramAccount.id != req.telegram_account.id,
+            )
+            .limit(1)
+        )
+        if other_tg_res.scalar_one_or_none() is not None and not data.confirm_relink:
+            await db.rollback()
+            raise MasterBookingConflictError(
+                "К этому клиенту уже привязан другой Telegram-аккаунт. Подтвердите перепривязку.",
+                code="relink_confirmation_required",
+            )
     else:
         assert data.new_client is not None
+        if req.telegram_account.client_id is not None and not data.confirm_relink:
+            await db.rollback()
+            raise MasterBookingConflictError(
+                "К этому Telegram-аккаунту уже привязан другой клиент. Подтвердите перепривязку.",
+                code="relink_confirmation_required",
+            )
         client = Client(
             name=data.new_client.name,
             phone=data.new_client.phone,

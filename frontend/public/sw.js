@@ -30,10 +30,22 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const targetUrl =
+  const rawUrl =
     event.notification.data && typeof event.notification.data.url === 'string'
       ? event.notification.data.url
       : '/'
+  let targetUrl = '/'
+  try {
+    const parsed = new URL(rawUrl, self.location.origin)
+    if (
+      parsed.origin === self.location.origin &&
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+    ) {
+      targetUrl = parsed.href
+    }
+  } catch {
+    targetUrl = '/'
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
