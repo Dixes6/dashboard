@@ -341,6 +341,193 @@ export interface paths {
         patch: operations["patch_appointment_api_appointments__appointment_id__patch"];
         trace?: never;
     };
+    "/api/booking-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Booking Requests */
+        get: operations["get_booking_requests_api_booking_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/booking-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Request Endpoint */
+        post: operations["approve_request_endpoint_api_booking_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/booking-requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Request Endpoint */
+        post: operations["reject_request_endpoint_api_booking_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Notifications */
+        get: operations["get_notifications_api_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Summary */
+        get: operations["get_summary_api_notifications_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Notification */
+        post: operations["read_notification_api_notifications__notification_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read All Notifications */
+        post: operations["read_all_notifications_api_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/vapid-public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Vapid Public Key */
+        get: operations["get_vapid_public_key_api_push_vapid_public_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscribe Push */
+        post: operations["subscribe_push_api_push_subscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unsubscribe Push */
+        post: operations["unsubscribe_push_api_push_unsubscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/telegram/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Telegram Webhook */
+        post: operations["telegram_webhook_api_telegram_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calendar": {
         parameters: {
             query?: never;
@@ -352,6 +539,177 @@ export interface paths {
         get: operations["get_calendar_api_calendar_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Config */
+        get: operations["get_config_api_client_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/auth/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Auth Telegram */
+        post: operations["auth_telegram_api_client_auth_telegram_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_api_client_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Me */
+        get: operations["get_me_api_client_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Me */
+        patch: operations["patch_me_api_client_me_patch"];
+        trace?: never;
+    };
+    "/api/client/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Services */
+        get: operations["get_services_api_client_services_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Slots */
+        get: operations["get_slots_api_client_slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bookings */
+        get: operations["get_bookings_api_client_bookings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/booking-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Booking Request Endpoint */
+        post: operations["create_booking_request_endpoint_api_client_booking_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/booking-requests/{request_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Booking Request Endpoint */
+        post: operations["cancel_booking_request_endpoint_api_client_booking_requests__request_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/appointments/{appointment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Appointment Endpoint */
+        post: operations["cancel_appointment_endpoint_api_client_appointments__appointment_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -438,6 +796,10 @@ export interface components {
             name: string;
             /** Phone */
             phone: string | null;
+            /** Telegram User Id */
+            telegram_user_id?: number | null;
+            /** Telegram Username */
+            telegram_username?: string | null;
         };
         /** AppointmentCreate */
         AppointmentCreate: {
@@ -573,6 +935,33 @@ export interface components {
              */
             force: boolean;
         };
+        /** ApproveBookingRequest */
+        ApproveBookingRequest: {
+            /** Client Id */
+            client_id?: number | null;
+            new_client?: components["schemas"]["ApproveNewClientData"] | null;
+            /** Master Note */
+            master_note?: string | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+        };
+        /** ApproveBookingRequestResponse */
+        ApproveBookingRequestResponse: {
+            appointment: components["schemas"]["AppointmentResponse"];
+            booking_request: components["schemas"]["MasterBookingRequestResponse"];
+        };
+        /** ApproveNewClientData */
+        ApproveNewClientData: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
         /** BestDayResponse */
         BestDayResponse: {
             /**
@@ -582,6 +971,41 @@ export interface components {
             date: string;
             /** Income */
             income: number;
+        };
+        /** BookingRequestServiceItem */
+        BookingRequestServiceItem: {
+            /** Service Id */
+            service_id: number;
+            /** Name Snapshot */
+            name_snapshot: string;
+            /** Price Snapshot */
+            price_snapshot: number;
+            /** Duration Snapshot */
+            duration_snapshot: number;
+            /** Position */
+            position: number;
+        };
+        /**
+         * BookingRequestStatus
+         * @enum {string}
+         */
+        BookingRequestStatus: "pending" | "approved" | "rejected" | "cancelled";
+        /** BookingRequestTelegramInfo */
+        BookingRequestTelegramInfo: {
+            /** Id */
+            id: number;
+            /** Telegram User Id */
+            telegram_user_id: number;
+            /** Telegram Username */
+            telegram_username?: string | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Client Id */
+            client_id?: number | null;
         };
         /** CalendarDayResponse */
         CalendarDayResponse: {
@@ -596,6 +1020,101 @@ export interface components {
             appointments_count: number;
             /** Completed Income */
             completed_income: number;
+        };
+        /** ClientBookingItemResponse */
+        ClientBookingItemResponse: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "request" | "appointment";
+            /** Id */
+            id: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
+             * Local Start Time
+             * Format: time
+             */
+            local_start_time: string;
+            /**
+             * Local End Time
+             * Format: time
+             */
+            local_end_time: string;
+            /** Status */
+            status: string;
+            /** Total Duration Minutes */
+            total_duration_minutes: number;
+            /** Final Price */
+            final_price: number;
+            /** Services */
+            services: components["schemas"]["ClientBookingServiceResponse"][];
+            /** Client Note */
+            client_note?: string | null;
+            /** Rejection Reason */
+            rejection_reason?: string | null;
+            /** Can Cancel */
+            can_cancel: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ClientBookingRequestCreate */
+        ClientBookingRequestCreate: {
+            /** Service Ids */
+            service_ids: number[];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** ClientBookingServiceResponse */
+        ClientBookingServiceResponse: {
+            /** Service Id */
+            service_id: number;
+            /** Name Snapshot */
+            name_snapshot: string;
+            /** Price Snapshot */
+            price_snapshot: number;
+            /** Duration Snapshot */
+            duration_snapshot: number;
+            /** Position */
+            position: number;
+        };
+        /** ClientBookingsResponse */
+        ClientBookingsResponse: {
+            /** Upcoming */
+            upcoming: components["schemas"]["ClientBookingItemResponse"][];
+            /** Past */
+            past: components["schemas"]["ClientBookingItemResponse"][];
+        };
+        /** ClientConfigResponse */
+        ClientConfigResponse: {
+            /** Business Name */
+            business_name?: string | null;
+            /** Master Telegram */
+            master_telegram?: string | null;
+            /** Master Whatsapp */
+            master_whatsapp?: string | null;
         };
         /** ClientCreate */
         ClientCreate: {
@@ -632,6 +1151,41 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** ClientMatchInfo */
+        ClientMatchInfo: {
+            /**
+             * Match Type
+             * @enum {string}
+             */
+            match_type: "linked" | "phone_single" | "phone_multiple" | "none";
+            suggested_client?: components["schemas"]["MasterClientBrief"] | null;
+            /** Candidate Clients */
+            candidate_clients?: components["schemas"]["MasterClientBrief"][];
+        };
+        /** ClientProfileResponse */
+        ClientProfileResponse: {
+            /** Id */
+            id: number;
+            /** Telegram User Id */
+            telegram_user_id: number;
+            /** Telegram Username */
+            telegram_username?: string | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Needs Profile */
+            needs_profile: boolean;
+        };
+        /** ClientProfileUpdateRequest */
+        ClientProfileUpdateRequest: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+        };
         /** ClientResponse */
         ClientResponse: {
             /** Id */
@@ -642,6 +1196,10 @@ export interface components {
             phone: string | null;
             /** Notes */
             notes: string | null;
+            /** Telegram User Id */
+            telegram_user_id?: number | null;
+            /** Telegram Username */
+            telegram_username?: string | null;
             /**
              * Visits Count
              * @default 0
@@ -662,6 +1220,28 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ClientServiceResponse */
+        ClientServiceResponse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Price */
+            price: number;
+            /** Duration Minutes */
+            duration_minutes: number;
+        };
+        /** ClientSlotsResponse */
+        ClientSlotsResponse: {
+            /** Total Duration Minutes */
+            total_duration_minutes: number;
+            /** Total Price */
+            total_price: number;
+            /** Timezone */
+            timezone: string;
+            /** Days */
+            days: components["schemas"]["SlotDayResponse"][];
         };
         /** ClientUpdate */
         ClientUpdate: {
@@ -829,6 +1409,108 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MarkAllNotificationsReadResponse */
+        MarkAllNotificationsReadResponse: {
+            /** Updated Count */
+            updated_count: number;
+            /** Unread Count */
+            unread_count: number;
+            /** Pending Requests Count */
+            pending_requests_count: number;
+        };
+        /** MasterBookingRequestResponse */
+        MasterBookingRequestResponse: {
+            /** Id */
+            id: number;
+            /** Status */
+            status: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Local Date
+             * Format: date
+             */
+            local_date: string;
+            /**
+             * Local Start Time
+             * Format: time
+             */
+            local_start_time: string;
+            /**
+             * Local End Time
+             * Format: time
+             */
+            local_end_time: string;
+            /** Client Name */
+            client_name: string;
+            /** Client Phone */
+            client_phone: string;
+            /** Note */
+            note?: string | null;
+            /** Rejection Reason */
+            rejection_reason?: string | null;
+            /** List Price */
+            list_price: number;
+            /** Appointment Id */
+            appointment_id?: number | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            telegram_account: components["schemas"]["BookingRequestTelegramInfo"];
+            /** Services */
+            services: components["schemas"]["BookingRequestServiceItem"][];
+            client_match?: components["schemas"]["ClientMatchInfo"] | null;
+        };
+        /** MasterClientBrief */
+        MasterClientBrief: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** MasterNotificationResponse */
+        MasterNotificationResponse: {
+            /** Id */
+            id: number;
+            /** Type */
+            type: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body?: string | null;
+            /** Booking Request Id */
+            booking_request_id?: number | null;
+            /** Appointment Id */
+            appointment_id?: number | null;
+            /** Is Read */
+            is_read: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** MonthStatsResponse */
         MonthStatsResponse: {
             /** Visits Income */
@@ -860,6 +1542,47 @@ export interface components {
             expenses_total: number;
             /** Net Profit */
             net_profit: number;
+        };
+        /** NotificationsListResponse */
+        NotificationsListResponse: {
+            /** Items */
+            items: components["schemas"]["MasterNotificationResponse"][];
+            /** Unread Count */
+            unread_count: number;
+            /** Pending Requests Count */
+            pending_requests_count: number;
+        };
+        /** NotificationsSummaryResponse */
+        NotificationsSummaryResponse: {
+            /** Unread Count */
+            unread_count: number;
+            /** Pending Requests Count */
+            pending_requests_count: number;
+        };
+        /** PushSubscribeRequest */
+        PushSubscribeRequest: {
+            /** Endpoint */
+            endpoint: string;
+            keys: components["schemas"]["PushSubscriptionKeys"];
+            /** User Agent */
+            user_agent?: string | null;
+        };
+        /** PushSubscriptionKeys */
+        PushSubscriptionKeys: {
+            /** P256Dh */
+            p256dh: string;
+            /** Auth */
+            auth: string;
+        };
+        /** PushUnsubscribeRequest */
+        PushUnsubscribeRequest: {
+            /** Endpoint */
+            endpoint: string;
+        };
+        /** RejectBookingRequest */
+        RejectBookingRequest: {
+            /** Reason */
+            reason?: string | null;
         };
         /** ServiceCreate */
         ServiceCreate: {
@@ -939,6 +1662,12 @@ export interface components {
             timezone: string;
             /** Slot Step Minutes */
             slot_step_minutes: number;
+            /** Master Telegram */
+            master_telegram?: string | null;
+            /** Master Whatsapp */
+            master_whatsapp?: string | null;
+            /** Master Phone */
+            master_phone?: string | null;
         };
         /** SettingUpdate */
         SettingUpdate: {
@@ -948,6 +1677,50 @@ export interface components {
             timezone?: string | null;
             /** Slot Step Minutes */
             slot_step_minutes?: number | null;
+            /** Master Telegram */
+            master_telegram?: string | null;
+            /** Master Whatsapp */
+            master_whatsapp?: string | null;
+            /** Master Phone */
+            master_phone?: string | null;
+        };
+        /** SlotDayResponse */
+        SlotDayResponse: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Slots */
+            slots: components["schemas"]["SlotItemResponse"][];
+        };
+        /** SlotItemResponse */
+        SlotItemResponse: {
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Local Start Time
+             * Format: time
+             */
+            local_start_time: string;
+            /**
+             * Local End Time
+             * Format: time
+             */
+            local_end_time: string;
+        };
+        /** TelegramAuthRequest */
+        TelegramAuthRequest: {
+            /** Init Data */
+            init_data: string;
         };
         /** TopServiceResponse */
         TopServiceResponse: {
@@ -977,6 +1750,13 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VapidPublicKeyResponse */
+        VapidPublicKeyResponse: {
+            /** Enabled */
+            enabled: boolean;
+            /** Public Key */
+            public_key?: string | null;
         };
         /** WorkWindowBulkCreate */
         WorkWindowBulkCreate: {
@@ -2090,6 +2870,316 @@ export interface operations {
             };
         };
     };
+    get_booking_requests_api_booking_requests_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["BookingRequestStatus"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterBookingRequestResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_request_endpoint_api_booking_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproveBookingRequestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_request_endpoint_api_booking_requests__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterBookingRequestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_notifications_api_notifications_get: {
+        parameters: {
+            query?: {
+                unread_only?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_summary_api_notifications_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsSummaryResponse"];
+                };
+            };
+        };
+    };
+    read_notification_api_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterNotificationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_all_notifications_api_notifications_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkAllNotificationsReadResponse"];
+                };
+            };
+        };
+    };
+    get_vapid_public_key_api_push_vapid_public_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VapidPublicKeyResponse"];
+                };
+            };
+        };
+    };
+    subscribe_push_api_push_subscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscribeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_push_api_push_unsubscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushUnsubscribeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telegram_webhook_api_telegram_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     get_calendar_api_calendar_get: {
         parameters: {
             query: {
@@ -2109,6 +3199,300 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarDayResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_config_api_client_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientConfigResponse"];
+                };
+            };
+        };
+    };
+    auth_telegram_api_client_auth_telegram_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramAuthRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_api_client_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_me_api_client_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientProfileResponse"];
+                };
+            };
+        };
+    };
+    patch_me_api_client_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_services_api_client_services_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientServiceResponse"][];
+                };
+            };
+        };
+    };
+    get_slots_api_client_slots_get: {
+        parameters: {
+            query: {
+                service_ids: number[];
+                date_from: string;
+                date_to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSlotsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bookings_api_client_bookings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientBookingsResponse"];
+                };
+            };
+        };
+    };
+    create_booking_request_endpoint_api_client_booking_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientBookingRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientBookingItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_booking_request_endpoint_api_client_booking_requests__request_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientBookingItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_appointment_endpoint_api_client_appointments__appointment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientBookingItemResponse"];
                 };
             };
             /** @description Validation Error */

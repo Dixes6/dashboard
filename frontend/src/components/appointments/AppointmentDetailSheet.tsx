@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Pencil, Trash2, Phone, MessageCircle } from 'lucide-react'
+import { Pencil, Trash2, Phone, MessageCircle, Send } from 'lucide-react'
 import { BottomSheet } from '../ui/BottomSheet'
 import { Button } from '../ui/Button'
 import { ServicePicker } from './ServicePicker'
@@ -24,6 +24,7 @@ import {
   formatDuration,
 } from '../../lib'
 import { computeTotals, computeEnd, digitsOnly } from '../../lib/appointments'
+import { getClientTelegramHref } from '../../lib/telegramLinks'
 
 type SettingResponse = components['schemas']['SettingResponse']
 type AppointmentStatus = components['schemas']['AppointmentStatus']
@@ -101,8 +102,12 @@ const AppointmentDetailInner: React.FC<{
 
   const { data: allServices } = useServices({ includeArchived: true })
 
-  // Телефон для ссылок WhatsApp и звонка
+  // Телефон и Telegram для быстрых ссылок
   const phoneDigits = digitsOnly(appointment.client.phone)
+  const telegramHref = getClientTelegramHref(
+    appointment.client.telegram_user_id,
+    appointment.client.telegram_username,
+  )
 
   // Смена статуса (1. Нажатие сразу отправляет PATCH status)
   const handleStatusChange = async (newStatus: AppointmentStatus) => {
@@ -415,26 +420,42 @@ const AppointmentDetailInner: React.FC<{
             </button>
           </div>
 
-          {/* 6. Быстрые действия с клиентом: WhatsApp и Позвонить */}
-          {phoneDigits ? (
-            <div className="flex items-center gap-2">
-              <a
-                href={`https://wa.me/${phoneDigits}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 min-h-[44px] h-11 px-3 rounded-btn border border-success/30 bg-success-soft text-success-ink text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-success/20 transition-colors"
-              >
-                <MessageCircle className="w-4 h-4 shrink-0" />
-                <span>WhatsApp</span>
-              </a>
+          {/* 6. Быстрые действия с клиентом: Telegram, WhatsApp и Позвонить */}
+          {telegramHref || phoneDigits ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              {telegramHref ? (
+                <a
+                  href={telegramHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-accent/50 bg-accent/15 text-text text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-accent/25 transition-colors"
+                >
+                  <Send className="w-4 h-4 shrink-0" />
+                  <span>Telegram</span>
+                </a>
+              ) : null}
 
-              <a
-                href={`tel:+${phoneDigits}`}
-                className="flex-1 min-h-[44px] h-11 px-3 rounded-btn border border-primary/30 bg-primary-soft text-primary-ink text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-primary-soft/70 transition-colors"
-              >
-                <Phone className="w-4 h-4 shrink-0" />
-                <span>Позвонить</span>
-              </a>
+              {phoneDigits ? (
+                <>
+                  <a
+                    href={`https://wa.me/${phoneDigits}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-success/30 bg-success-soft text-success-ink text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-success/20 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    <span>WhatsApp</span>
+                  </a>
+
+                  <a
+                    href={`tel:+${phoneDigits}`}
+                    className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-primary/30 bg-primary-soft text-primary-ink text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-primary-soft/70 transition-colors"
+                  >
+                    <Phone className="w-4 h-4 shrink-0" />
+                    <span>Позвонить</span>
+                  </a>
+                </>
+              ) : null}
             </div>
           ) : null}
 

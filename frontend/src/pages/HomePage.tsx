@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Pencil } from 'lucide-react'
+import { CalendarClock, ChevronRight, Pencil } from 'lucide-react'
 import {
   useSettings,
   useCalendar,
@@ -19,6 +19,7 @@ import { WorkWindowsEditor } from '../components'
 import { AppointmentFormSheet } from '../components/appointments/AppointmentFormSheet'
 import { AppointmentDetailSheet } from '../components/appointments/AppointmentDetailSheet'
 import { EntrySheet } from '../components/finance/EntrySheet'
+import { useNotificationsDrawer } from '../components/notifications/NotificationsDrawerContext'
 import {
   formatMoney,
   formatDate,
@@ -71,6 +72,7 @@ export const HomePage: React.FC = () => {
   const location = useLocation()
   const navigate = useNavigate()
   const { showToast } = useToast()
+  const { openNotifications, pendingRequestsCount } = useNotificationsDrawer()
 
   const { data: settings, isLoading: settingsLoading, error: settingsError } = useSettings()
   const timezone = settings?.timezone ?? 'UTC'
@@ -373,6 +375,28 @@ export const HomePage: React.FC = () => {
   return (
     <ToastProvider>
       <div className="w-full max-w-[480px] mx-auto flex flex-col gap-4 pb-28">
+        {/* Баннер о новых заявках из Telegram Mini App */}
+        {pendingRequestsCount > 0 ? (
+          <button
+            type="button"
+            onClick={openNotifications}
+            className="w-full min-h-[56px] p-3.5 rounded-card bg-primary-soft border border-primary/25 flex items-center justify-between gap-3 text-left hover:bg-primary-soft/80 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-btn bg-primary text-surface flex items-center justify-center shrink-0">
+                <CalendarClock className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-primary-ink">
+                  Новые заявки: {pendingRequestsCount} — открыть
+                </div>
+                <div className="text-sm text-muted truncate">Подтвердить или отклонить</div>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-primary-ink shrink-0" />
+          </button>
+        ) : null}
+
         {/* Карточка «Ближайшая запись» */}
         {next ? (
           <button

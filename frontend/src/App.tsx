@@ -1,10 +1,12 @@
 import React from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './api'
 import { ToastProvider } from './components/ui'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { HomePage, FinancePage, ClientsPage, ServicesPage, LoginPage } from './pages'
+
+const ClientMiniAppPage = React.lazy(() => import('./pages/ClientMiniAppPage'))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -15,13 +17,30 @@ const queryClient = new QueryClient({
   },
 })
 
+const MasterAppLayout: React.FC = () => (
+  <AuthProvider>
+    <Outlet />
+  </AuthProvider>
+)
+
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <Routes>
+        <BrowserRouter>
+          <Routes>
+            {/* Isolated client Telegram Mini App routes (outside master AuthProvider) */}
+            <Route
+              path="/book/*"
+              element={
+                <React.Suspense fallback={null}>
+                  <ClientMiniAppPage />
+                </React.Suspense>
+              }
+            />
+
+            {/* Master dashboard routes */}
+            <Route element={<MasterAppLayout />}>
               <Route path="/login" element={<LoginPage />} />
 
               {/* Protected app routes */}
@@ -34,9 +53,9 @@ export const App: React.FC = () => {
 
               {/* Fallback */}
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
-        </AuthProvider>
+            </Route>
+          </Routes>
+        </BrowserRouter>
       </ToastProvider>
     </QueryClientProvider>
   )

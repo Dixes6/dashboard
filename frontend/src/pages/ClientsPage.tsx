@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { Search, Phone, MessageCircle, Users, X } from 'lucide-react'
+import { Search, Phone, MessageCircle, Send, Users, X } from 'lucide-react'
 import {
   useInfiniteClients,
   useClientsTotalCount,
@@ -13,6 +13,7 @@ import { DuplicateClientError, type DuplicateClientDetail } from '../api/clients
 import { ConflictConfirm } from '../components/appointments/ConflictConfirm'
 import { Button, Input, Card, Spinner, EmptyState, BottomSheet, useToast } from '../components/ui'
 import { formatMoney, formatPhone } from '../lib'
+import { formatClientTelegramLabel, getClientTelegramHref } from '../lib/telegramLinks'
 
 export const ClientsPage: React.FC = () => {
   const [searchInput, setSearchInput] = useState('')
@@ -244,6 +245,14 @@ export const ClientsPage: React.FC = () => {
     deleteClientMutation.isPending
 
   const editingPhoneDigits = (editingClient?.phone ?? '').replace(/\D/g, '')
+  const editingTelegramHref = getClientTelegramHref(
+    editingClient?.telegram_user_id,
+    editingClient?.telegram_username,
+  )
+  const editingTelegramLabel = formatClientTelegramLabel(
+    editingClient?.telegram_user_id,
+    editingClient?.telegram_username,
+  )
 
   return (
     <div className="flex-1 flex flex-col gap-4 pb-6 font-sans">
@@ -341,6 +350,7 @@ export const ClientsPage: React.FC = () => {
             const digitsOnly = (client.phone ?? '').replace(/\D/g, '')
             const waUrl = `https://wa.me/${digitsOnly}`
             const telUrl = `tel:+${digitsOnly}`
+            const tgUrl = getClientTelegramHref(client.telegram_user_id, client.telegram_username)
 
             return (
               <div
@@ -368,31 +378,47 @@ export const ClientsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right: Quick actions (WhatsApp, Phone) >= 44px */}
-                {digitsOnly ? (
+                {/* Right: Quick actions (Telegram, WhatsApp, Phone) >= 44px */}
+                {tgUrl || digitsOnly ? (
                   <div
                     className="flex items-center gap-1 shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <a
-                      href={waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Написать ${client.name} в WhatsApp`}
-                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-success hover:bg-success/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
-                    >
-                      <MessageCircle className="w-5 h-5" />
-                    </a>
+                    {tgUrl ? (
+                      <a
+                        href={tgUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Написать ${client.name} в Telegram`}
+                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-text hover:bg-accent/20 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <Send className="w-5 h-5" />
+                      </a>
+                    ) : null}
 
-                    <a
-                      href={telUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Позвонить ${client.name}`}
-                      className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-primary hover:bg-primary-soft transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <Phone className="w-5 h-5" />
-                    </a>
+                    {digitsOnly ? (
+                      <>
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Написать ${client.name} в WhatsApp`}
+                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-success hover:bg-success/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success"
+                        >
+                          <MessageCircle className="w-5 h-5" />
+                        </a>
+
+                        <a
+                          href={telUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Позвонить ${client.name}`}
+                          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-btn flex items-center justify-center text-primary hover:bg-primary-soft transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          <Phone className="w-5 h-5" />
+                        </a>
+                      </>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -485,27 +511,49 @@ export const ClientsPage: React.FC = () => {
           </div>
 
           {/* Contact quick actions inside edit modal */}
-          {editingClient && editingPhoneDigits ? (
-            <div className="flex items-center gap-2 pt-1">
-              <a
-                href={`https://wa.me/${editingPhoneDigits}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 min-h-[44px] h-11 px-3 rounded-btn border border-success/30 bg-success/10 text-success text-sm font-semibold flex items-center justify-center gap-2 hover:bg-success/20 transition-colors"
-              >
-                <MessageCircle className="w-4 h-4 shrink-0" />
-                <span>WhatsApp</span>
-              </a>
+          {editingClient && (editingTelegramHref || editingPhoneDigits) ? (
+            <div className="flex flex-col gap-1.5 pt-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                {editingTelegramHref ? (
+                  <a
+                    href={editingTelegramHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-accent/50 bg-accent/15 text-text text-sm font-semibold flex items-center justify-center gap-2 hover:bg-accent/25 transition-colors"
+                  >
+                    <Send className="w-4 h-4 shrink-0" />
+                    <span>Telegram</span>
+                  </a>
+                ) : null}
 
-              <a
-                href={`tel:+${editingPhoneDigits}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 min-h-[44px] h-11 px-3 rounded-btn border border-primary/30 bg-primary-soft text-primary text-sm font-semibold flex items-center justify-center gap-2 hover:bg-border/60 transition-colors"
-              >
-                <Phone className="w-4 h-4 shrink-0" />
-                <span>Позвонить</span>
-              </a>
+                {editingPhoneDigits ? (
+                  <>
+                    <a
+                      href={`https://wa.me/${editingPhoneDigits}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-success/30 bg-success/10 text-success text-sm font-semibold flex items-center justify-center gap-2 hover:bg-success/20 transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4 shrink-0" />
+                      <span>WhatsApp</span>
+                    </a>
+
+                    <a
+                      href={`tel:+${editingPhoneDigits}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-primary/30 bg-primary-soft text-primary text-sm font-semibold flex items-center justify-center gap-2 hover:bg-border/60 transition-colors"
+                    >
+                      <Phone className="w-4 h-4 shrink-0" />
+                      <span>Позвонить</span>
+                    </a>
+                  </>
+                ) : null}
+              </div>
+
+              {editingTelegramLabel ? (
+                <span className="text-sm text-muted">{editingTelegramLabel}</span>
+              ) : null}
             </div>
           ) : null}
 
