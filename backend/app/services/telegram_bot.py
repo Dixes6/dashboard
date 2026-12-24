@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 TELEGRAM_API_BASE = "https://api.telegram.org"
-TELEGRAM_TIMEOUT_SECONDS = 5.0
+TELEGRAM_TIMEOUT_SECONDS = 10.0
 
 
 def _format_price_rub(amount: int) -> str:
@@ -23,44 +23,110 @@ def _format_local_datetime(starts_at_utc: datetime, tz_name: str) -> tuple[str, 
     return local_dt.strftime("%d.%m.%Y"), local_dt.strftime("%H:%M")
 
 
+def _is_telegram_ok_response(response: httpx.Response, method: str) -> bool:
+    if response.status_code >= 400:
+        logger.warning(
+            "Ошибка Telegram Bot API (%s): HTTP %s %s",
+            method,
+            response.status_code,
+            response.text[:300],
+        )
+        return False
+    try:
+        data = response.json()
+    except ValueError:
+        logger.warning("Некорректный JSON в ответе Telegram Bot API (%s)", method)
+        return False
+    if not isinstance(data, dict) or data.get("ok") is not True:
+        description = data.get("description") if isinstance(data, dict) else None
+        logger.warning(
+            "Telegram Bot API (%s) вернул ok != true: %s",
+            method,
+            str(description or "неизвестная ошибка")[:300],
+        )
+        return False
+    return True
+
+
+async def _call_telegram_method(method: str, payload: dict[str, Any]) -> bool:
+    token = settings.TELEGRAM_BOT_TOKEN.strip()
+    if not token:
+        logger.warning("TELEGRAM_BOT_TOKEN не задан, вызов %s пропущен", method)
+        return False
+
+    url = f"{TELEGRAM_API_BASE}/bot{token}/{method}"
+    try:
+        async with httpx.AsyncClient(timeout=TELEGRAM_TIMEOUT_SECONDS) as client:
+            response = await client.post(url, json=payload)
+        return _is_telegram_ok_response(response, method)
+    except Exception as exc:
+        logger.warning(
+            "Не удалось выполнить вызов Telegram Bot API (%s): %s",
+            method,
+            type(exc).__name__,
+        )
+        return False
+
+
 async def send_telegram_message(
     chat_id: int,
     text: str,
     reply_markup: dict[str, Any] | None = None,
 ) -> bool:
     """Отправляет сообщение через Telegram Bot API. Никогда не пробрасывает исключения."""
-    token = settings.TELEGRAM_BOT_TOKEN.strip()
-    if not token:
-        logger.debug("TELEGRAM_BOT_TOKEN не задан, отправка сообщения пропущена")
-        return False
-
-    url = f"{TELEGRAM_API_BASE}/bot{token}/sendMessage"
     payload: dict[str, Any] = {
         "chat_id": chat_id,
         "text": text,
     }
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
+    return await _call_telegram_method("sendMessage", payload)
 
-    try:
-        async with httpx.AsyncClient(timeout=TELEGRAM_TIMEOUT_SECONDS) as client:
-            response = await client.post(url, json=payload)
-        if response.status_code >= 400:
-            logger.warning(
-                "Ошибка Telegram Bot API при отправке chat_id=%s: HTTP %s %s",
-                chat_id,
-                response.status_code,
-                response.text[:300],
-            )
-            return False
-        return True
-    except Exception as exc:
-        logger.warning(
-            "Не удалось отправить сообщение в Telegram chat_id=%s: %s",
-            chat_id,
-            type(exc).__name__,
-        )
+
+async def set_telegram_webhook(
+    webhook_url: str,
+    secret_token: str | None = None,
+) -> bool:
+    """Регистрирует webhook бота в Telegram Bot API с проверкой ok: true."""
+    clean_url = webhook_url.strip()
+    if not clean_url.startswith("https://"):
+        logger.warning("webhook_url должен начинаться с https://")
         return False
+
+    secret = (
+        secret_token.strip()
+        if secret_token is not None
+        else settings.TELEGRAM_WEBHOOK_SECRET.strip()
+    )
+    payload: dict[str, Any] = {"url": clean_url}
+    if secret:
+        payload["secret_token"] = secret
+
+    return await _call_telegram_method("setWebhook", payload)
+
+
+async def set_telegram_menu_button(
+    text: str = "Открыть",
+    mini_app_url: str | None = None,
+) -> bool:
+    """Устанавливает кнопку меню (web_app) рядом со строкой ввода в чате с ботом."""
+    url = (
+        mini_app_url.strip()
+        if mini_app_url is not None
+        else settings.MINI_APP_URL.strip()
+    )
+    if not url.startswith("https://"):
+        logger.warning("MINI_APP_URL не задан или не начинается с https://")
+        return False
+
+    payload: dict[str, Any] = {
+        "menu_button": {
+            "type": "web_app",
+            "text": text,
+            "web_app": {"url": url},
+        }
+    }
+    return await _call_telegram_method("setChatMenuButton", payload)
 
 
 async def notify_client_booking_approved(

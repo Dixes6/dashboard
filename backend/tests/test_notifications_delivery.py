@@ -32,7 +32,13 @@ def _client_login(client: TestClient, account_id: int) -> None:
     client.cookies.set(settings.CLIENT_COOKIE_NAME, token)
 
 
-def _mock_httpx_post(monkeypatch: pytest.MonkeyPatch, calls: list[dict[str, Any]], *, status=200):
+def _mock_httpx_post(
+    monkeypatch: pytest.MonkeyPatch,
+    calls: list[dict[str, Any]],
+    *,
+    status: int | Exception = 200,
+    body: dict[str, Any] | None = None,
+):
     class DummyAsyncClient:
         def __init__(self, *args, **kwargs):
             pass
@@ -47,7 +53,12 @@ def _mock_httpx_post(monkeypatch: pytest.MonkeyPatch, calls: list[dict[str, Any]
             calls.append({"url": url, "json": json})
             if isinstance(status, Exception):
                 raise status
-            return httpx.Response(status_code=status, text="mocked")
+            if body is not None:
+                return httpx.Response(status_code=status, json=body)
+            return httpx.Response(
+                status_code=status,
+                json={"ok": status < 400},
+            )
 
     monkeypatch.setattr(telegram_bot.httpx, "AsyncClient", DummyAsyncClient)
 
@@ -168,9 +179,9 @@ def test_approve_and_reject_notify_telegram_and_survive_errors(
     req1_id, req2_id, client_id = asyncio.run(_seed())
     _login(client, test_user)
 
-    # Approve при 403 от Telegram (пользователь заблокировал бота) -> всё равно 200
+    # Approve при 200 от Telegram -> реальное тело запроса к sendMessage
     calls: list[dict[str, Any]] = []
-    _mock_httpx_post(monkeypatch, calls, status=403)
+    _mock_httpx_post(monkeypatch, calls, status=200, body={"ok": True, "result": {}})
     res_approve = client.post(
         f"/api/booking-requests/{req1_id}/approve",
         json={"client_id": client_id},
@@ -178,9 +189,12 @@ def test_approve_and_reject_notify_telegram_and_survive_errors(
     assert res_approve.status_code == 200
     assert res_approve.json()["booking_request"]["status"] == "approved"
     assert len(calls) == 1
+    assert calls[0]["url"].endswith("/sendMessage")
     assert calls[0]["json"]["chat_id"] == 9_001_000_001
+    assert calls[0]["json"]["text"].strip() != ""
     assert "подтверждена" in calls[0]["json"]["text"]
     assert "Маникюр" in calls[0]["json"]["text"]
+    assert "1 600 ₽" in calls[0]["json"]["text"]
 
     # Reject при сетевом исключении -> всё равно 200
     calls.clear()
@@ -192,8 +206,145 @@ def test_approve_and_reject_notify_telegram_and_survive_errors(
     assert res_reject.status_code == 200
     assert res_reject.json()["status"] == "rejected"
     assert len(calls) == 1
+    assert calls[0]["url"].endswith("/sendMessage")
     assert "отклонена" in calls[0]["json"]["text"]
     assert "Выходной день" in calls[0]["json"]["text"]
+
+
+def test_approve_survives_telegram_403(
+    client: TestClient,
+    test_user,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    tz = zoneinfo.ZoneInfo("Europe/Moscow")
+    target_date = date.today() + timedelta(days=6)
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "123:TOKEN")
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(Setting(id=1, business_name="Студия", timezone="Europe/Moscow"))
+            svc = Service(name="Покрытие", price=1200, duration_minutes=60, is_active=True)
+            db_client = Client(name="Ольга", phone="79991110099")
+            tg = TelegramAccount(
+                telegram_user_id=9_001_000_099,
+                name="Ольга",
+                phone="79991110099",
+            )
+            session.add_all([svc, db_client, tg])
+            await session.flush()
+
+            dt = datetime(
+                target_date.year, target_date.month, target_date.day, 11, 0, tzinfo=tz
+            ).astimezone(timezone.utc)
+            req = BookingRequest(
+                telegram_account_id=tg.id,
+                starts_at=dt,
+                ends_at=dt + timedelta(hours=1),
+                status=BookingRequestStatus.PENDING,
+                client_name="Ольга",
+                client_phone="79991110099",
+                list_price=1200,
+            )
+            session.add(req)
+            await session.flush()
+            session.add(
+                BookingRequestService(
+                    booking_request_id=req.id,
+                    service_id=svc.id,
+                    name_snapshot=svc.name,
+                    price_snapshot=svc.price,
+                    duration_snapshot=svc.duration_minutes,
+                    position=0,
+                )
+            )
+            await session.commit()
+            return req.id, db_client.id
+
+    req_id, client_id = asyncio.run(_seed())
+    _login(client, test_user)
+
+    calls: list[dict[str, Any]] = []
+    _mock_httpx_post(
+        monkeypatch,
+        calls,
+        status=403,
+        body={"ok": False, "description": "Forbidden: bot was blocked by the user"},
+    )
+    res_approve = client.post(
+        f"/api/booking-requests/{req_id}/approve",
+        json={"client_id": client_id},
+    )
+    assert res_approve.status_code == 200
+    assert res_approve.json()["booking_request"]["status"] == "approved"
+    assert len(calls) == 1
+
+
+def test_set_telegram_webhook_and_menu_button(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", "wh-secret-123")
+    monkeypatch.setattr(settings, "MINI_APP_URL", "https://book.example.com/book")
+
+    calls: list[dict[str, Any]] = []
+    _mock_httpx_post(monkeypatch, calls, status=200, body={"ok": True, "result": True})
+
+    ok_wh = asyncio.run(
+        telegram_bot.set_telegram_webhook("https://dashboard.example.com/api/telegram/webhook")
+    )
+    assert ok_wh is True
+    assert len(calls) == 1
+    assert calls[0]["url"].endswith("/setWebhook")
+    assert calls[0]["json"] == {
+        "url": "https://dashboard.example.com/api/telegram/webhook",
+        "secret_token": "wh-secret-123",
+    }
+
+    calls.clear()
+    ok_menu = asyncio.run(telegram_bot.set_telegram_menu_button())
+    assert ok_menu is True
+    assert len(calls) == 1
+    assert calls[0]["url"].endswith("/setChatMenuButton")
+    assert calls[0]["json"] == {
+        "menu_button": {
+            "type": "web_app",
+            "text": "Открыть",
+            "web_app": {"url": "https://book.example.com/book"},
+        }
+    }
+
+    # HTTP 200, но ok: false -> False
+    calls.clear()
+    _mock_httpx_post(
+        monkeypatch,
+        calls,
+        status=200,
+        body={"ok": False, "description": "Bad Request"},
+    )
+    assert asyncio.run(telegram_bot.set_telegram_menu_button(text="Запись")) is False
+
+    # Без токена -> False без HTTP-вызова
+    calls.clear()
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "")
+    assert (
+        asyncio.run(
+            telegram_bot.set_telegram_webhook("https://dashboard.example.com/api/telegram/webhook")
+        )
+        is False
+    )
+    assert calls == []
+
+    # HTTP-ссылка вместо HTTPS -> False без HTTP-вызова
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "123:TOKEN")
+    assert (
+        asyncio.run(
+            telegram_bot.set_telegram_webhook("http://dashboard.example.com/api/telegram/webhook")
+        )
+        is False
+    )
+    assert (
+        asyncio.run(telegram_bot.set_telegram_menu_button(mini_app_url="http://example.com"))
+        is False
+    )
+    assert calls == []
 
 
 def test_manual_appointment_notifies_only_linked_future_scheduled(

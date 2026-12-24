@@ -12,6 +12,7 @@ from app.services.demo_seeder import (
     seed_demo_data,
     upsert_demo_owner,
 )
+from app.services.telegram_bot import set_telegram_menu_button, set_telegram_webhook
 
 
 async def _create_owner() -> int:
@@ -85,6 +86,57 @@ async def _seed_demo(reset: bool) -> int:
         return 0
 
 
+async def _setup_telegram(
+    webhook_url: str | None,
+    base_url: str | None,
+    menu_text: str,
+) -> int:
+    if bool(webhook_url) == bool(base_url):
+        print(
+            "Ошибка: укажите ровно один аргумент: --webhook-url или --base-url.",
+            file=sys.stderr,
+        )
+        return 1
+
+    if not settings.TELEGRAM_BOT_TOKEN.strip():
+        print("Ошибка: не задан TELEGRAM_BOT_TOKEN.", file=sys.stderr)
+        return 1
+    if not settings.TELEGRAM_WEBHOOK_SECRET.strip():
+        print("Ошибка: не задан TELEGRAM_WEBHOOK_SECRET.", file=sys.stderr)
+        return 1
+    if not settings.MINI_APP_URL.strip():
+        print("Ошибка: не задан MINI_APP_URL.", file=sys.stderr)
+        return 1
+
+    target_webhook_url = (
+        webhook_url.strip()
+        if webhook_url
+        else f"{base_url.strip().rstrip('/')}/api/telegram/webhook"
+    )
+    if not target_webhook_url.startswith("https://"):
+        print("Ошибка: webhook URL должен начинаться с https://.", file=sys.stderr)
+        return 1
+
+    webhook_ok = await set_telegram_webhook(target_webhook_url)
+    if webhook_ok:
+        print(f"Webhook установлен: {target_webhook_url}")
+    else:
+        print("Ошибка: не удалось установить webhook (см. предупреждения в логе).", file=sys.stderr)
+        return 1
+
+    menu_ok = await set_telegram_menu_button(text=menu_text)
+    if menu_ok:
+        print(f"Кнопка меню установлена: '{menu_text}' -> {settings.MINI_APP_URL.strip()}")
+    else:
+        print(
+            "Ошибка: не удалось установить кнопку меню (см. предупреждения в логе).",
+            file=sys.stderr,
+        )
+        return 1
+
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="CLI утилиты Manicure Dashboard")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -98,6 +150,26 @@ def main() -> None:
         help="Очистить бизнес-данные перед заполнением",
     )
 
+    tg_parser = subparsers.add_parser(
+        "setup-telegram",
+        help="Настроить Telegram webhook и кнопку меню Mini App",
+    )
+    tg_parser.add_argument(
+        "--webhook-url",
+        default=None,
+        help="Полный HTTPS URL для webhook (например, https://example.com/api/telegram/webhook)",
+    )
+    tg_parser.add_argument(
+        "--base-url",
+        default=None,
+        help="Базовый HTTPS URL дашборда (путь /api/telegram/webhook добавится автоматически)",
+    )
+    tg_parser.add_argument(
+        "--menu-text",
+        default="Открыть",
+        help="Текст кнопки меню чата (по умолчанию: 'Открыть')",
+    )
+
     args = parser.parse_args()
 
     if args.command == "create-owner":
@@ -105,6 +177,15 @@ def main() -> None:
         sys.exit(exit_code)
     elif args.command == "seed-demo":
         exit_code = asyncio.run(_seed_demo(reset=args.reset))
+        sys.exit(exit_code)
+    elif args.command == "setup-telegram":
+        exit_code = asyncio.run(
+            _setup_telegram(
+                webhook_url=args.webhook_url,
+                base_url=args.base_url,
+                menu_text=args.menu_text,
+            )
+        )
         sys.exit(exit_code)
 
 

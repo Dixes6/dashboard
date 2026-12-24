@@ -371,23 +371,30 @@ async def approve_booking_request(
     req.appointment_id = appointment.id
     req.reviewed_at = datetime.now(timezone.utc)
 
-    await _mark_request_notifications_read(db, req.id)
+    notify_chat_id = req.telegram_account.telegram_user_id
+    notify_starts_at = req.starts_at
+    notify_service_names = [
+        s.name_snapshot for s in sorted(req.services, key=lambda item: item.position)
+    ]
+    notify_total_price = req.list_price
+    req_id = req.id
+    appointment_id = appointment.id
+
+    await _mark_request_notifications_read(db, req_id)
     await db.commit()
 
     settings_obj = await get_or_create_settings(db)
-    loaded_req = await _load_request_for_master(db, req.id)
+    loaded_req = await _load_request_for_master(db, req_id)
     assert loaded_req is not None
-    loaded_appt = await get_appointment(db, appointment.id)
+    loaded_appt = await get_appointment(db, appointment_id)
     assert loaded_appt is not None
 
     await notify_client_booking_approved(
-        chat_id=loaded_req.telegram_account.telegram_user_id,
-        starts_at_utc=loaded_req.starts_at,
+        chat_id=notify_chat_id,
+        starts_at_utc=notify_starts_at,
         tz_name=settings_obj.timezone,
-        service_names=[
-            s.name_snapshot for s in sorted(loaded_req.services, key=lambda item: item.position)
-        ],
-        total_price=loaded_req.list_price,
+        service_names=notify_service_names,
+        total_price=notify_total_price,
     )
 
     return {
