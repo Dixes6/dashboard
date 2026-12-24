@@ -48,6 +48,15 @@ async def update_settings(db: AsyncSession, data: SettingUpdate) -> Setting:
             )
         settings_obj.slot_step_minutes = data.slot_step_minutes
 
+    if "master_telegram" in data.model_fields_set:
+        settings_obj.master_telegram = data.master_telegram
+
+    if "master_whatsapp" in data.model_fields_set:
+        settings_obj.master_whatsapp = data.master_whatsapp
+
+    if "master_phone" in data.model_fields_set:
+        settings_obj.master_phone = data.master_phone
+
     await db.commit()
     await db.refresh(settings_obj)
     return settings_obj

@@ -99,6 +99,8 @@ class AppointmentClientInfo(BaseModel):
     id: int
     name: str
     phone: str | None
+    telegram_user_id: int | None = None
+    telegram_username: str | None = None
 
 
 class AppointmentServiceInfo(BaseModel):

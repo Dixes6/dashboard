@@ -20,9 +20,14 @@ from app.models.appointment import Appointment, AppointmentSource, AppointmentSt
 from app.models.appointment_service import AppointmentService
 from app.models.client import Client
 from app.models.service import Service
+from app.models.telegram_account import TelegramAccount
 from app.models.work_window import WorkWindow
 from app.schemas.appointment import AppointmentCreate, AppointmentUpdate
-from app.services.clients import DuplicateClientError, find_duplicate_clients
+from app.services.clients import (
+    DuplicateClientError,
+    find_duplicate_clients,
+    load_latest_telegram_accounts_by_client_ids,
+)
 from app.services.settings import get_or_create_settings
 
 APPOINTMENT_LOCK_KEY = 42_424_242
@@ -39,6 +44,7 @@ def _build_appointment_dict(
     appointment: Appointment,
     tz_name: str,
     warnings: list[str] | None = None,
+    tg_account: TelegramAccount | None = None,
 ) -> dict[str, Any]:
     client = appointment.client
     services = sorted(appointment.appointment_services, key=lambda s: s.position)
@@ -49,6 +55,8 @@ def _build_appointment_dict(
             "id": client.id,
             "name": client.name,
             "phone": client.phone,
+            "telegram_user_id": tg_account.telegram_user_id if tg_account else None,
+            "telegram_username": tg_account.telegram_username if tg_account else None,
         },
         "starts_at": appointment.starts_at,
         "ends_at": appointment.ends_at,
@@ -281,7 +289,8 @@ async def create_appointment(
     await db.commit()
 
     loaded = await _load_appointment(db, appointment.id)
-    return _build_appointment_dict(loaded, tz_name, warnings)
+    tg_map = await load_latest_telegram_accounts_by_client_ids(db, [loaded.client_id])
+    return _build_appointment_dict(loaded, tz_name, warnings, tg_map.get(loaded.client_id))
 
 
 async def get_appointment(db: AsyncSession, appointment_id: int) -> dict[str, Any] | None:
@@ -290,7 +299,10 @@ async def get_appointment(db: AsyncSession, appointment_id: int) -> dict[str, An
         return None
 
     settings_obj = await get_or_create_settings(db)
-    return _build_appointment_dict(appointment, settings_obj.timezone)
+    tg_map = await load_latest_telegram_accounts_by_client_ids(db, [appointment.client_id])
+    return _build_appointment_dict(
+        appointment, settings_obj.timezone, tg_account=tg_map.get(appointment.client_id)
+    )
 
 
 async def list_appointments(
@@ -351,8 +363,14 @@ async def list_appointments(
 
     result = await db.execute(stmt)
     appointments = list(result.scalars().all())
+    tg_map = await load_latest_telegram_accounts_by_client_ids(
+        db, [a.client_id for a in appointments]
+    )
 
-    return [_build_appointment_dict(a, tz_name) for a in appointments]
+    return [
+        _build_appointment_dict(a, tz_name, tg_account=tg_map.get(a.client_id))
+        for a in appointments
+    ]
 
 
 async def update_appointment(
@@ -507,7 +525,8 @@ async def update_appointment(
     db.expire_all()
 
     loaded = await _load_appointment(db, appointment_id)
-    return _build_appointment_dict(loaded, tz_name, warnings)
+    tg_map = await load_latest_telegram_accounts_by_client_ids(db, [loaded.client_id])
+    return _build_appointment_dict(loaded, tz_name, warnings, tg_map.get(loaded.client_id))
 
 
 async def delete_appointment(db: AsyncSession, appointment_id: int) -> bool:
@@ -547,5 +566,10 @@ async def get_next_appointment(db: AsyncSession) -> dict[str, Any] | None:
     appointment = result.scalar_one_or_none()
     if not appointment:
         return None
-    return _build_appointment_dict(appointment, tz_name)
+    tg_map = await load_latest_telegram_accounts_by_client_ids(db, [appointment.client_id])
+    return _build_appointment_dict(
+        appointment,
+        tz_name,
+        tg_account=tg_map.get(appointment.client_id),
+    )
 

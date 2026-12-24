@@ -54,6 +54,8 @@ class ClientResponse(BaseModel):
     name: str
     phone: str | None
     notes: str | None
+    telegram_user_id: int | None = None
+    telegram_username: str | None = None
     visits_count: int = 0
     total_earned: int = 0
     created_at: datetime

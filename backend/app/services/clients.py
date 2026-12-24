@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import case, func, or_, select
@@ -6,7 +7,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.phone import normalize_optional_phone, prepare_phone_prefix_search
 from app.models.appointment import Appointment, AppointmentStatus
 from app.models.client import Client
+from app.models.telegram_account import TelegramAccount
 from app.schemas.client import ClientCreate, ClientUpdate
+
+
+async def load_latest_telegram_accounts_by_client_ids(
+    db: AsyncSession,
+    client_ids: Sequence[int],
+) -> dict[int, TelegramAccount]:
+    """Загружает самый свежий привязанный TelegramAccount для каждого client_id без N+1."""
+    unique_ids = list(dict.fromkeys(client_ids))
+    if not unique_ids:
+        return {}
+
+    result = await db.execute(
+        select(TelegramAccount)
+        .where(TelegramAccount.client_id.in_(unique_ids))
+        .order_by(TelegramAccount.updated_at.desc(), TelegramAccount.id.desc())
+    )
+    latest_by_client: dict[int, TelegramAccount] = {}
+    for tg in result.scalars().all():
+        if tg.client_id is not None and tg.client_id not in latest_by_client:
+            latest_by_client[tg.client_id] = tg
+    return latest_by_client
 
 
 class DuplicateClientError(Exception):
@@ -101,11 +124,15 @@ async def get_client_with_stats(db: AsyncSession, client_id: int) -> dict[str, A
         return None
 
     client, visits_count, total_earned = row
+    tg_map = await load_latest_telegram_accounts_by_client_ids(db, [client.id])
+    tg = tg_map.get(client.id)
     return {
         "id": client.id,
         "name": client.name,
         "phone": client.phone,
         "notes": client.notes,
+        "telegram_user_id": tg.telegram_user_id if tg else None,
+        "telegram_username": tg.telegram_username if tg else None,
         "visits_count": int(visits_count),
         "total_earned": int(total_earned),
         "created_at": client.created_at,
@@ -164,14 +191,21 @@ async def list_clients_with_stats(
     )
 
     result = await db.execute(stmt)
+    rows = result.all()
+    tg_map = await load_latest_telegram_accounts_by_client_ids(
+        db, [client.id for client, _, _ in rows]
+    )
     items = []
-    for client, visits_count, total_earned in result.all():
+    for client, visits_count, total_earned in rows:
+        tg = tg_map.get(client.id)
         items.append(
             {
                 "id": client.id,
                 "name": client.name,
                 "phone": client.phone,
                 "notes": client.notes,
+                "telegram_user_id": tg.telegram_user_id if tg else None,
+                "telegram_username": tg.telegram_username if tg else None,
                 "visits_count": int(visits_count),
                 "total_earned": int(total_earned),
                 "created_at": client.created_at,
@@ -202,6 +236,8 @@ async def create_client(db: AsyncSession, data: ClientCreate) -> dict[str, Any]:
         "name": client.name,
         "phone": client.phone,
         "notes": client.notes,
+        "telegram_user_id": None,
+        "telegram_username": None,
         "visits_count": 0,
         "total_earned": 0,
         "created_at": client.created_at,

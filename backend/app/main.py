@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from app.api.appointments import router as appointments_router
 from app.api.auth import router as auth_router
+from app.api.booking_requests import router as booking_requests_router
 from app.api.calendar import router as calendar_router
 from app.api.client_portal import router as client_portal_router
 from app.api.clients import router as clients_router
@@ -10,6 +11,7 @@ from app.api.expenses import router as expenses_router
 from app.api.finance import router as finance_router
 from app.api.health import router as health_router
 from app.api.incomes import router as incomes_router
+from app.api.notifications import router as notifications_router
 from app.api.services import router as services_router
 from app.api.settings import router as settings_router
 from app.api.stats import router as stats_router
@@ -39,6 +41,12 @@ def create_app() -> FastAPI:
     )
     app_instance.include_router(
         appointments_router, prefix="/api/appointments", tags=["appointments"]
+    )
+    app_instance.include_router(
+        booking_requests_router, prefix="/api/booking-requests", tags=["booking-requests"]
+    )
+    app_instance.include_router(
+        notifications_router, prefix="/api/notifications", tags=["notifications"]
     )
     app_instance.include_router(calendar_router, prefix="/api/calendar", tags=["calendar"])
     app_instance.include_router(
