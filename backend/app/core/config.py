@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     TELEGRAM_INIT_DATA_MAX_AGE_SECONDS: int = 86400
     CLIENT_JWT_EXPIRE_DAYS: int = 30
     MAX_PENDING_REQUESTS_PER_ACCOUNT: int = 2
+    CLIENT_SLOT_STEP_MINUTES: int = Field(default=120, ge=5, le=1440)
     CLIENT_COOKIE_NAME: str = "client_access_token"
     CLIENT_COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 

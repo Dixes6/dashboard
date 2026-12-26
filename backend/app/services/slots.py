@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.time_utils import from_utc, local_date_of
 from app.models.appointment import Appointment, AppointmentStatus
 from app.models.booking_request import BookingRequest, BookingRequestStatus
@@ -125,12 +126,23 @@ async def get_available_slots(
 
     settings_obj = await get_or_create_settings(db)
     tz_name = settings_obj.timezone
-    step_minutes = settings_obj.slot_step_minutes
+    step_minutes = settings.CLIENT_SLOT_STEP_MINUTES
     current_utc = now_utc or datetime.now(timezone.utc)
+    master_today = local_date_of(current_utc, tz_name)
+    earliest_date = master_today + timedelta(days=1)
+    effective_date_from = max(date_from, earliest_date)
+
+    if date_to < effective_date_from:
+        return {
+            "total_duration_minutes": total_duration,
+            "total_price": total_price,
+            "timezone": tz_name,
+            "days": [],
+        }
 
     ww_result = await db.execute(
         select(WorkWindow)
-        .where(WorkWindow.date >= date_from, WorkWindow.date <= date_to)
+        .where(WorkWindow.date >= effective_date_from, WorkWindow.date <= date_to)
         .order_by(WorkWindow.date.asc(), WorkWindow.start_time.asc())
     )
     windows = list(ww_result.scalars().all())
@@ -179,18 +191,18 @@ async def get_available_slots(
             if target_start + duration_delta > free_end:
                 continue
 
-            delta = target_start - w_start
+            delta = target_start - free_start
             if delta <= timedelta(0):
-                cursor = w_start
+                cursor = free_start
             else:
-                # Точное целочисленное округление вверх по сетке окна
+                # Точное целочисленное округление вверх по сетке свободного отрезка
                 steps = -(-delta // step_delta)
-                cursor = w_start + steps * step_delta
+                cursor = free_start + steps * step_delta
 
             while cursor + duration_delta <= free_end:
                 slot_end = cursor + duration_delta
                 slot_local_date = local_date_of(cursor, tz_name)
-                if date_from <= slot_local_date <= date_to:
+                if effective_date_from <= slot_local_date <= date_to:
                     slots_by_date[slot_local_date].append(
                         {
                             "starts_at": cursor,

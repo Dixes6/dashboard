@@ -317,7 +317,7 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
           </Card>
         ) : (
           <>
-            <Card className="p-4">
+            <Card className="p-4 flex flex-col gap-2">
               <ClientBookingCalendar
                 month={calendarMonth}
                 minMonth={minMonth}
@@ -331,6 +331,9 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
                   setSelectedSlot(null)
                 }}
               />
+              <p className="text-sm text-muted text-center">
+                Запись день в день недоступна — выбрать можно только будущие дни.
+              </p>
             </Card>
 
             <Card className="p-4 flex flex-col gap-3">
@@ -351,7 +354,7 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
                   В этот день выбранная длительность не помещается. Выберите другую дату.
                 </p>
               ) : (
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {currentDaySlots.map((slot) => {
                     const isActive = effectiveSelectedSlot?.starts_at === slot.starts_at
                     const startLabel = formatTime(slot.local_start_time)
@@ -373,6 +376,12 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
                   })}
                 </div>
               )}
+
+              {effectiveSelectedDate && currentDaySlots.length > 0 ? (
+                <p className="text-sm text-muted">
+                  Если удобнее чуть другое время, укажите его в комментарии на следующем шаге.
+                </p>
+              ) : null}
 
               {selectedRangeLabel ? (
                 <div className="p-3 rounded-btn bg-primary-soft/60 border border-primary/25 flex items-center justify-between gap-2">
@@ -470,7 +479,7 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
           maxLength={1000}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
-          placeholder="Пожелания по дизайну, цвету или форме..."
+          placeholder="Пожелания по дизайну или удобному времени (например, «Смогу к 14:30»)"
           className="w-full p-3 rounded-btn bg-surface border border-border text-text placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary resize-none text-sm"
         />
       </Card>

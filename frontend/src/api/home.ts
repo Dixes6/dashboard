@@ -30,8 +30,17 @@ export function useUpdateSettings() {
         body: payload,
       })
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['settings'] })
+      if (variables.timezone !== undefined) {
+        queryClient.invalidateQueries({ queryKey: ['calendar'] })
+        queryClient.invalidateQueries({ queryKey: ['day'] })
+        queryClient.invalidateQueries({ queryKey: ['appointments'] })
+        queryClient.invalidateQueries({ queryKey: ['booking-requests'] })
+        queryClient.invalidateQueries({ queryKey: ['stats'] })
+        queryClient.invalidateQueries({ queryKey: ['finance'] })
+        queryClient.invalidateQueries({ queryKey: ['clients'] })
+      }
     },
   })
 }

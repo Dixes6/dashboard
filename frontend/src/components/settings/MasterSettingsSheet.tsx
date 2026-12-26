@@ -21,6 +21,32 @@ export interface MasterSettingsSheetProps {
   onClose: () => void
 }
 
+interface TimezoneOption {
+  value: string
+  label: string
+}
+
+const TIMEZONE_OPTIONS: TimezoneOption[] = [
+  { value: 'Europe/Kaliningrad', label: 'Калининград (UTC+2)' },
+  { value: 'Europe/Moscow', label: 'Москва (UTC+3)' },
+  { value: 'Europe/Samara', label: 'Самара (UTC+4)' },
+  { value: 'Asia/Yekaterinburg', label: 'Екатеринбург (UTC+5)' },
+  { value: 'Asia/Omsk', label: 'Омск (UTC+6)' },
+  { value: 'Asia/Krasnoyarsk', label: 'Красноярск (UTC+7)' },
+  { value: 'Asia/Irkutsk', label: 'Иркутск (UTC+8)' },
+  { value: 'Asia/Yakutsk', label: 'Якутск (UTC+9)' },
+  { value: 'Asia/Vladivostok', label: 'Владивосток (UTC+10)' },
+  { value: 'Asia/Magadan', label: 'Магадан (UTC+11)' },
+  { value: 'Asia/Kamchatka', label: 'Камчатка (UTC+12)' },
+  { value: 'Europe/Minsk', label: 'Минск (UTC+3)' },
+  { value: 'Asia/Tbilisi', label: 'Тбилиси (UTC+4)' },
+  { value: 'Asia/Yerevan', label: 'Ереван (UTC+4)' },
+  { value: 'Asia/Almaty', label: 'Алматы (UTC+5)' },
+  { value: 'Asia/Tashkent', label: 'Ташкент (UTC+5)' },
+  { value: 'Europe/Berlin', label: 'Берлин (Europe/Berlin)' },
+  { value: 'UTC', label: 'UTC' },
+]
+
 interface SettingsFormInnerProps {
   settings: SettingResponse
   onSaved: () => void
@@ -29,29 +55,64 @@ interface SettingsFormInnerProps {
 const SettingsFormInner: React.FC<SettingsFormInnerProps> = ({ settings, onSaved }) => {
   const { showToast } = useToast()
   const updateSettingsMutation = useUpdateSettings()
+  const [timezone, setTimezone] = useState(settings.timezone)
   const [masterTelegram, setMasterTelegram] = useState(settings.master_telegram ?? '')
   const [masterWhatsapp, setMasterWhatsapp] = useState(settings.master_whatsapp ?? '')
   const [masterMax, setMasterMax] = useState(settings.master_max ?? '')
   const [formError, setFormError] = useState<string | null>(null)
+
+  const timezoneChanged = timezone !== settings.timezone
+  const options = TIMEZONE_OPTIONS.some((item) => item.value === settings.timezone)
+    ? TIMEZONE_OPTIONS
+    : [{ value: settings.timezone, label: settings.timezone }, ...TIMEZONE_OPTIONS]
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
     try {
       await updateSettingsMutation.mutateAsync({
+        ...(timezoneChanged ? { timezone } : {}),
         master_telegram: masterTelegram.trim() ? masterTelegram.trim() : null,
         master_whatsapp: masterWhatsapp.trim() ? masterWhatsapp.trim() : null,
         master_max: masterMax.trim() ? masterMax.trim() : null,
       })
-      showToast('Контакты сохранены', 'success')
+      showToast('Настройки сохранены', 'success')
       onSaved()
     } catch (err) {
-      setFormError(err instanceof Error && err.message ? err.message : 'Не удалось сохранить контакты')
+      setFormError(err instanceof Error && err.message ? err.message : 'Не удалось сохранить настройки')
     }
   }
 
   return (
     <form onSubmit={handleSave} className="flex flex-col gap-3">
+      <div className="w-full flex flex-col gap-1.5">
+        <label htmlFor="settings-timezone" className="text-sm font-medium text-text">
+          Часовой пояс
+        </label>
+        <select
+          id="settings-timezone"
+          value={timezone}
+          onChange={(e) => setTimezone(e.target.value)}
+          className="h-12 min-h-[48px] px-4 rounded-btn bg-surface border border-border text-text transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-surface"
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {timezoneChanged ? (
+          <p
+            role="status"
+            className="p-3 rounded-btn bg-accent/15 border border-accent/40 text-sm text-text leading-snug"
+          >
+            Смена часового пояса изменит локальную дату существующих записей в отчётах и расписании.
+          </p>
+        ) : null}
+      </div>
+
+      <h3 className="font-heading text-xl font-semibold text-text pt-2">Контакты для клиентов</h3>
+
       <Input
         label="Telegram (username или ссылка)"
         placeholder="@username или https://t.me/username"
@@ -165,14 +226,14 @@ export const MasterSettingsSheet: React.FC<MasterSettingsSheetProps> = ({ isOpen
     >
       <div className="flex flex-col gap-5 pb-2">
         <section className="flex flex-col gap-3">
-          <h3 className="font-heading text-xl font-semibold text-text">Контакты для клиентов</h3>
+          <h3 className="font-heading text-xl font-semibold text-text">Регион и время</h3>
           {settingsQuery.isLoading ? (
             <div className="py-6 flex justify-center">
               <Spinner size="md" />
             </div>
           ) : settingsQuery.data ? (
             <SettingsFormInner
-              key={`${settingsQuery.data.id}-${settingsQuery.data.master_telegram ?? ''}-${settingsQuery.data.master_whatsapp ?? ''}-${settingsQuery.data.master_max ?? ''}`}
+              key={`${settingsQuery.data.id}-${settingsQuery.data.timezone}-${settingsQuery.data.master_telegram ?? ''}-${settingsQuery.data.master_whatsapp ?? ''}-${settingsQuery.data.master_max ?? ''}`}
               settings={settingsQuery.data}
               onSaved={() => {}}
             />

@@ -388,12 +388,19 @@ describe('ClientMiniAppPage', () => {
 
     // Шаг 2: выбор слота
     const slotButton = await screen.findByRole('button', { name: '11:00' })
+    expect(
+      screen.getByText('Запись день в день недоступна — выбрать можно только будущие дни.'),
+    ).toBeTruthy()
+    expect(
+      screen.getByText('Если удобнее чуть другое время, укажите его в комментарии на следующем шаге.'),
+    ).toBeTruthy()
     fireEvent.click(slotButton)
     expect(await screen.findByText('11:00 – 12:30')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Перейти к подтверждению' }))
 
     // Шаг 3: комментарий и отправка
-    const commentField = await screen.findByLabelText(/Комментарий мастеру/)
+    const commentField = (await screen.findByLabelText(/Комментарий мастеру/)) as HTMLTextAreaElement
+    expect(commentField.placeholder).toContain('Смогу к 14:30')
     fireEvent.change(commentField, { target: { value: 'Френч' } })
     fireEvent.click(screen.getByRole('button', { name: 'Отправить заявку' }))
 

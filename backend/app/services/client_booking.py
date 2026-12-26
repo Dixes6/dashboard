@@ -249,6 +249,11 @@ async def create_booking_request(
     now_utc = datetime.now(timezone.utc)
     if starts_at_utc <= now_utc:
         raise ValueError("Нельзя создать заявку на прошедшее время")
+    master_today = local_date_of(now_utc, tz_name)
+    if local_date_of(starts_at_utc, tz_name) <= master_today:
+        raise ValueError(
+            "Запись день в день недоступна. Выберите дату начиная с завтрашнего дня."
+        )
     if starts_at_utc > now_utc + timedelta(days=90):
         raise ValueError("Нельзя создать заявку позже чем на 90 дней вперёд")
 

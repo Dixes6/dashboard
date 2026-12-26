@@ -280,7 +280,7 @@ def test_available_slots_calculation():
             # 12:30-14:00 (влазит только 12:30), 15:00-16:00 (не влазит)
             now_before = datetime(
                 target_date.year, target_date.month, target_date.day, 8, 0, tzinfo=tz
-            ).astimezone(timezone.utc)
+            ).astimezone(timezone.utc) - timedelta(days=1)
             res = await get_available_slots(
                 session,
                 service_ids=[svc1.id, svc2.id],
@@ -295,18 +295,18 @@ def test_available_slots_calculation():
                 "12:30"
             ]
 
-            # Если now_utc позже 12:30 — слотов в прошлом быть не должно
-            now_after = datetime(
-                target_date.year, target_date.month, target_date.day, 12, 31, tzinfo=tz
+            # День в день (даже до начала слота 12:30) слоты не предлагаются
+            now_same_day = datetime(
+                target_date.year, target_date.month, target_date.day, 8, 0, tzinfo=tz
             ).astimezone(timezone.utc)
-            res_past = await get_available_slots(
+            res_same_day = await get_available_slots(
                 session,
                 service_ids=[svc1.id, svc2.id],
                 date_from=target_date,
                 date_to=target_date,
-                now_utc=now_after,
+                now_utc=now_same_day,
             )
-            assert res_past["days"] == []
+            assert res_same_day["days"] == []
 
             with pytest.raises(ValueError):
                 await get_available_slots(
@@ -714,11 +714,271 @@ def test_booking_request_in_second_work_window_after_break(client: TestClient):
     assert slots_res.status_code == 200
     day_slots = slots_res.json()["days"][0]["slots"]
 
-    # Берём слот из второго окна (после обеда 13:30–14:30), например 15:00
-    afternoon_slot = next(s for s in day_slots if s["local_start_time"].startswith("15:00"))
+    # Берём слот из второго окна (после обеда 13:30–14:30) — 14:30
+    afternoon_slot = next(s for s in day_slots if s["local_start_time"].startswith("14:30"))
     req_res = client.post(
         "/api/client/booking-requests",
         json={"service_ids": [svc_id], "starts_at": afternoon_slot["starts_at"]},
     )
     assert req_res.status_code == 201
-    assert req_res.json()["local_start_time"].startswith("15:00")
+    assert req_res.json()["local_start_time"].startswith("14:30")
+
+
+def test_available_slots_use_two_hour_step_from_free_intervals():
+    """Слоты Mini App идут с шагом 2 ч от начала каждого свободного отрезка."""
+    import asyncio
+
+    tz = zoneinfo.ZoneInfo("Europe/Moscow")
+    target_date_busy = date.today() + timedelta(days=10)
+    target_date_split = date.today() + timedelta(days=11)
+
+    async def _run():
+        async with async_test_session_maker() as session:
+            # Настройка мастера 15 мин не должна влиять на шаг слотов Mini App
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="",
+                    timezone="Europe/Moscow",
+                    slot_step_minutes=15,
+                )
+            )
+            svc_2h30 = Service(name="Маникюр", price=2500, duration_minutes=150, is_active=True)
+            svc_30m = Service(name="Ремонт", price=500, duration_minutes=30, is_active=True)
+            svc_3h30 = Service(name="Наращивание", price=4500, duration_minutes=210, is_active=True)
+            client_obj = Client(name="Анна", phone="79990001111")
+            session.add_all([svc_2h30, svc_30m, svc_3h30, client_obj])
+            await session.flush()
+
+            # Вариант 1: одно окно 10:00–20:30 и два занятых перерыва 13:00–14:00, 17:00–17:30
+            session.add(
+                WorkWindow(
+                    date=target_date_busy,
+                    start_time=datetime(2026, 1, 1, 10, 0).time(),
+                    end_time=datetime(2026, 1, 1, 20, 30).time(),
+                )
+            )
+            session.add_all(
+                [
+                    Appointment(
+                        client_id=client_obj.id,
+                        starts_at=datetime(
+                            target_date_busy.year,
+                            target_date_busy.month,
+                            target_date_busy.day,
+                            13,
+                            0,
+                            tzinfo=tz,
+                        ).astimezone(timezone.utc),
+                        ends_at=datetime(
+                            target_date_busy.year,
+                            target_date_busy.month,
+                            target_date_busy.day,
+                            14,
+                            0,
+                            tzinfo=tz,
+                        ).astimezone(timezone.utc),
+                        status=AppointmentStatus.SCHEDULED,
+                        source=AppointmentSource.MANUAL,
+                        list_price=0,
+                        final_price=0,
+                    ),
+                    Appointment(
+                        client_id=client_obj.id,
+                        starts_at=datetime(
+                            target_date_busy.year,
+                            target_date_busy.month,
+                            target_date_busy.day,
+                            17,
+                            0,
+                            tzinfo=tz,
+                        ).astimezone(timezone.utc),
+                        ends_at=datetime(
+                            target_date_busy.year,
+                            target_date_busy.month,
+                            target_date_busy.day,
+                            17,
+                            30,
+                            tzinfo=tz,
+                        ).astimezone(timezone.utc),
+                        status=AppointmentStatus.SCHEDULED,
+                        source=AppointmentSource.MANUAL,
+                        list_price=0,
+                        final_price=0,
+                    ),
+                ]
+            )
+
+            # Вариант 2: три отдельных окна по 3 часа с теми же границами
+            session.add_all(
+                [
+                    WorkWindow(
+                        date=target_date_split,
+                        start_time=datetime(2026, 1, 1, 10, 0).time(),
+                        end_time=datetime(2026, 1, 1, 13, 0).time(),
+                    ),
+                    WorkWindow(
+                        date=target_date_split,
+                        start_time=datetime(2026, 1, 1, 14, 0).time(),
+                        end_time=datetime(2026, 1, 1, 17, 0).time(),
+                    ),
+                    WorkWindow(
+                        date=target_date_split,
+                        start_time=datetime(2026, 1, 1, 17, 30).time(),
+                        end_time=datetime(2026, 1, 1, 20, 30).time(),
+                    ),
+                ]
+            )
+            await session.commit()
+
+            now_prev_day = datetime(
+                target_date_busy.year,
+                target_date_busy.month,
+                target_date_busy.day,
+                8,
+                0,
+                tzinfo=tz,
+            ).astimezone(timezone.utc) - timedelta(days=1)
+
+            # Услуга 2 ч 30 мин: в каждом 3-часовом отрезке только начало отрезка
+            res_busy_long = await get_available_slots(
+                session,
+                service_ids=[svc_2h30.id],
+                date_from=target_date_busy,
+                date_to=target_date_busy,
+                now_utc=now_prev_day,
+            )
+            assert [
+                s["local_start_time"].strftime("%H:%M") for s in res_busy_long["days"][0]["slots"]
+            ] == ["10:00", "14:00", "17:30"]
+
+            # Услуга 30 мин: в каждом 3-часовом отрезке два слота с шагом 2 ч
+            res_busy_short = await get_available_slots(
+                session,
+                service_ids=[svc_30m.id],
+                date_from=target_date_busy,
+                date_to=target_date_busy,
+                now_utc=now_prev_day,
+            )
+            assert [
+                s["local_start_time"].strftime("%H:%M") for s in res_busy_short["days"][0]["slots"]
+            ] == ["10:00", "12:00", "14:00", "16:00", "17:30", "19:30"]
+
+            res_split_long = await get_available_slots(
+                session,
+                service_ids=[svc_2h30.id],
+                date_from=target_date_split,
+                date_to=target_date_split,
+                now_utc=now_prev_day,
+            )
+            assert [
+                s["local_start_time"].strftime("%H:%M") for s in res_split_long["days"][0]["slots"]
+            ] == ["10:00", "14:00", "17:30"]
+
+            res_split_short = await get_available_slots(
+                session,
+                service_ids=[svc_30m.id],
+                date_from=target_date_split,
+                date_to=target_date_split,
+                now_utc=now_prev_day,
+            )
+            assert [
+                s["local_start_time"].strftime("%H:%M") for s in res_split_short["days"][0]["slots"]
+            ] == ["10:00", "12:00", "14:00", "16:00", "17:30", "19:30"]
+
+            # Услуга длиннее каждого 3-часового отрезка отсеивается
+            res_too_long = await get_available_slots(
+                session,
+                service_ids=[svc_3h30.id],
+                date_from=target_date_split,
+                date_to=target_date_split,
+                now_utc=now_prev_day,
+            )
+            assert res_too_long["days"] == []
+
+    asyncio.run(_run())
+
+
+def test_same_day_booking_is_rejected_in_slots_and_request(client: TestClient):
+    """Запись день в день запрещена в часовом поясе мастера; на завтра — разрешена."""
+    import asyncio
+
+    tz = zoneinfo.ZoneInfo("Asia/Yekaterinburg")
+    now_local = datetime.now(tz)
+    master_today = now_local.date()
+    master_tomorrow = master_today + timedelta(days=1)
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="",
+                    timezone="Asia/Yekaterinburg",
+                    slot_step_minutes=15,
+                )
+            )
+            svc = Service(name="Маникюр", price=2000, duration_minutes=60, is_active=True)
+            tg = TelegramAccount(
+                telegram_user_id=4004,
+                name="Екатерина",
+                phone="79994000004",
+            )
+            session.add_all([svc, tg])
+            session.add_all(
+                [
+                    WorkWindow(
+                        date=master_today,
+                        start_time=datetime(2026, 1, 1, 0, 0).time(),
+                        end_time=datetime(2026, 1, 1, 23, 59).time(),
+                    ),
+                    WorkWindow(
+                        date=master_tomorrow,
+                        start_time=datetime(2026, 1, 1, 10, 0).time(),
+                        end_time=datetime(2026, 1, 1, 16, 0).time(),
+                    ),
+                ]
+            )
+            await session.commit()
+            return svc.id, tg.id
+
+    svc_id, tg_id = asyncio.run(_seed())
+    _client_login(client, tg_id)
+
+    # Слоты на сегодня не возвращаются, на завтра — возвращаются с шагом 2 ч
+    slots_res = client.get(
+        "/api/client/slots",
+        params={
+            "service_ids": svc_id,
+            "date_from": master_today.isoformat(),
+            "date_to": master_tomorrow.isoformat(),
+        },
+    )
+    assert slots_res.status_code == 200
+    days = slots_res.json()["days"]
+    assert len(days) == 1
+    assert days[0]["date"] == master_tomorrow.isoformat()
+    assert [s["local_start_time"][:5] for s in days[0]["slots"]] == ["10:00", "12:00", "14:00"]
+
+    # Попытка создать заявку на будущее время сегодня (23:30) отклоняется с 422
+    same_day_future = datetime(
+        master_today.year,
+        master_today.month,
+        master_today.day,
+        23,
+        30,
+        tzinfo=tz,
+    ).astimezone(timezone.utc)
+    if same_day_future > datetime.now(timezone.utc):
+        res_today = client.post(
+            "/api/client/booking-requests",
+            json={"service_ids": [svc_id], "starts_at": same_day_future.isoformat()},
+        )
+        assert res_today.status_code == 422
+
+    # Заявка на завтра создаётся успешно
+    res_tomorrow = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": [svc_id], "starts_at": days[0]["slots"][0]["starts_at"]},
+    )
+    assert res_tomorrow.status_code == 201
