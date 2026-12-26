@@ -106,7 +106,8 @@ const SettingsFormInner: React.FC<SettingsFormInnerProps> = ({ settings, onSaved
             role="status"
             className="p-3 rounded-btn bg-accent/15 border border-accent/40 text-sm text-text leading-snug"
           >
-            Смена часового пояса изменит локальную дату существующих записей в отчётах и расписании.
+            Существующие записи и заявки сохранят текущие дату и время — они будут пересчитаны под
+            новый часовой пояс.
           </p>
         ) : null}
       </div>

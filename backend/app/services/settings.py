@@ -1,6 +1,6 @@
 import zoneinfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,15 +30,35 @@ async def get_or_create_settings(db: AsyncSession) -> Setting:
 async def update_settings(db: AsyncSession, data: SettingUpdate) -> Setting:
     settings_obj = await get_or_create_settings(db)
 
-    if data.business_name is not None:
-        settings_obj.business_name = data.business_name.strip()
-
     if data.timezone is not None:
         try:
             zoneinfo.ZoneInfo(data.timezone)
         except Exception:
             raise ValueError(f"Недопустимый часовой пояс: '{data.timezone}'") from None
-        settings_obj.timezone = data.timezone
+
+        from app.services.appointments import APPOINTMENT_LOCK_KEY
+
+        await db.execute(select(func.pg_advisory_xact_lock(APPOINTMENT_LOCK_KEY)))
+        settings_obj = (
+            await db.execute(
+                select(Setting).where(Setting.id == 1).execution_options(populate_existing=True)
+            )
+        ).scalar_one()
+        old_timezone = settings_obj.timezone
+        if data.timezone != old_timezone:
+            for table_name in ("appointments", "booking_requests"):
+                await db.execute(
+                    text(
+                        f"UPDATE {table_name} "
+                        "SET starts_at = (starts_at AT TIME ZONE :old_tz) AT TIME ZONE :new_tz, "
+                        "ends_at = (ends_at AT TIME ZONE :old_tz) AT TIME ZONE :new_tz"
+                    ),
+                    {"old_tz": old_timezone, "new_tz": data.timezone},
+                )
+            settings_obj.timezone = data.timezone
+
+    if data.business_name is not None:
+        settings_obj.business_name = data.business_name.strip()
 
     if data.slot_step_minutes is not None:
         if data.slot_step_minutes not in ALLOWED_SLOT_STEPS:

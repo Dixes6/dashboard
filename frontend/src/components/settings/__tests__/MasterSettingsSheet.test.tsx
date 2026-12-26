@@ -77,7 +77,7 @@ describe('MasterSettingsSheet', () => {
 
     fireEvent.change(select, { target: { value: 'Asia/Yekaterinburg' } })
     expect(
-      screen.getByText(/Смена часового пояса изменит локальную дату существующих записей/),
+      screen.getByText(/Существующие записи и заявки сохранят текущие дату и время/),
     ).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))

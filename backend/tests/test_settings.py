@@ -156,3 +156,123 @@ def test_master_contact_url_allowlist(client: TestClient, test_user):
     assert clear_max.json()["master_max"] is None
 
 
+def test_timezone_change_preserves_wall_clock_time(client: TestClient, test_user):
+    """Смена часового пояса сохраняет локальные дату и время записей и заявок без сдвига."""
+    import asyncio
+    import zoneinfo
+    from datetime import date, datetime, timedelta, timezone
+
+    from app.models.appointment import Appointment, AppointmentSource, AppointmentStatus
+    from app.models.booking_request import BookingRequest, BookingRequestStatus
+    from app.models.client import Client
+    from app.models.setting import Setting
+    from app.models.telegram_account import TelegramAccount
+    from sqlalchemy import select
+
+    from tests.conftest import async_test_session_maker
+
+    msk = zoneinfo.ZoneInfo("Europe/Moscow")
+    ekb = zoneinfo.ZoneInfo("Asia/Yekaterinburg")
+    target_date = date.today() + timedelta(days=5)
+    start_msk = datetime(
+        target_date.year, target_date.month, target_date.day, 10, 0, tzinfo=msk
+    ).astimezone(timezone.utc)
+    end_msk = datetime(
+        target_date.year, target_date.month, target_date.day, 13, 0, tzinfo=msk
+    ).astimezone(timezone.utc)
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="",
+                    timezone="Europe/Moscow",
+                    slot_step_minutes=15,
+                )
+            )
+            client_obj = Client(name="Анна", phone="79990001122")
+            tg = TelegramAccount(telegram_user_id=7007, name="Анна", phone="79990001122")
+            session.add_all([client_obj, tg])
+            await session.flush()
+
+            appt = Appointment(
+                client_id=client_obj.id,
+                starts_at=start_msk,
+                ends_at=end_msk,
+                status=AppointmentStatus.SCHEDULED,
+                source=AppointmentSource.MANUAL,
+                list_price=2000,
+                final_price=2000,
+            )
+            req = BookingRequest(
+                telegram_account_id=tg.id,
+                starts_at=start_msk,
+                ends_at=end_msk,
+                status=BookingRequestStatus.PENDING,
+                client_name="Анна",
+                client_phone="79990001122",
+                list_price=2000,
+            )
+            session.add_all([appt, req])
+            await session.commit()
+            return appt.id, req.id, appt.created_at, req.created_at
+
+    appt_id, req_id, appt_created_at, req_created_at = asyncio.run(_seed())
+    _login_as_owner(client, test_user)
+
+    res = client.put("/api/settings", json={"timezone": "Asia/Yekaterinburg"})
+    assert res.status_code == 200
+    assert res.json()["timezone"] == "Asia/Yekaterinburg"
+
+    async def _load():
+        async with async_test_session_maker() as session:
+            appt = (
+                await session.execute(select(Appointment).where(Appointment.id == appt_id))
+            ).scalar_one()
+            req = (
+                await session.execute(select(BookingRequest).where(BookingRequest.id == req_id))
+            ).scalar_one()
+            return appt, req
+
+    appt_after, req_after = asyncio.run(_load())
+    expected_start_ekb = datetime(
+        target_date.year, target_date.month, target_date.day, 10, 0, tzinfo=ekb
+    ).astimezone(timezone.utc)
+    expected_end_ekb = datetime(
+        target_date.year, target_date.month, target_date.day, 13, 0, tzinfo=ekb
+    ).astimezone(timezone.utc)
+
+    # Локальные дата и время остались 10:00–13:00 (UTC сдвинулся с +03 на +05)
+    assert appt_after.starts_at == expected_start_ekb
+    assert appt_after.ends_at == expected_end_ekb
+    assert req_after.starts_at == expected_start_ekb
+    assert req_after.ends_at == expected_end_ekb
+    # Технические created_at не сдвигались
+    assert appt_after.created_at == appt_created_at
+    assert req_after.created_at == req_created_at
+
+    # Проверка через API записи: локальная дата и время без сдвига
+    appt_api = client.get(f"/api/appointments/{appt_id}")
+    assert appt_api.status_code == 200
+    assert appt_api.json()["local_date"] == target_date.isoformat()
+    assert appt_api.json()["local_start_time"].startswith("10:00")
+    assert appt_api.json()["local_end_time"].startswith("13:00")
+
+    # Повторный PUT с тем же часовым поясом ничего не меняет
+    res_same = client.put("/api/settings", json={"timezone": "Asia/Yekaterinburg"})
+    assert res_same.status_code == 200
+    appt_same, req_same = asyncio.run(_load())
+    assert appt_same.starts_at == expected_start_ekb
+    assert req_same.starts_at == expected_start_ekb
+
+    # Обратная смена Екб -> Москва снова сохраняет 10:00–13:00
+    res_back = client.put("/api/settings", json={"timezone": "Europe/Moscow"})
+    assert res_back.status_code == 200
+    appt_back, req_back = asyncio.run(_load())
+    assert appt_back.starts_at == start_msk
+    assert appt_back.ends_at == end_msk
+    assert req_back.starts_at == start_msk
+    assert req_back.ends_at == end_msk
+
+
