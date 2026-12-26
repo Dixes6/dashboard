@@ -55,7 +55,7 @@ class AppointmentCreate(BaseModel):
 
     starts_at: datetime
     ends_at: Optional[datetime] = None
-    service_ids: List[int] = Field(..., min_length=1, max_length=20)
+    service_ids: List[int] = Field(..., min_length=1, max_length=50)
     note: Optional[str] = Field(default=None, max_length=2000)
     final_price: Optional[int] = Field(default=None, ge=0, le=10_000_000)
     status: Optional[AppointmentStatus] = None
@@ -85,7 +85,7 @@ class AppointmentUpdate(BaseModel):
     status: Optional[AppointmentStatus] = None
     client_id: Optional[int] = None
     final_price: Optional[int] = Field(default=None, ge=0, le=10_000_000)
-    service_ids: Optional[List[int]] = Field(default=None, min_length=1, max_length=20)
+    service_ids: Optional[List[int]] = Field(default=None, min_length=1, max_length=50)
     reset_price: bool = False
     force: bool = False
 

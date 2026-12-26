@@ -37,6 +37,7 @@ class ClientServiceResponse(BaseModel):
     name: str
     price: int
     duration_minutes: int
+    allow_multiple: bool = False
 
 
 class SlotItemResponse(BaseModel):
@@ -90,7 +91,7 @@ class ClientBookingsResponse(BaseModel):
 
 
 class ClientBookingRequestCreate(BaseModel):
-    service_ids: list[int] = Field(..., min_length=1, max_length=20)
+    service_ids: list[int] = Field(..., min_length=1, max_length=50)
     starts_at: datetime
     note: str | None = Field(default=None, max_length=1000)
 

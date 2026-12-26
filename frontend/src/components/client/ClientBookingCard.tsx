@@ -1,6 +1,7 @@
 import React from 'react'
 import { X } from 'lucide-react'
 import type { ClientBookingItemResponse } from '../../api/clientPortal'
+import { formatGroupedServices } from '../../lib/appointments'
 import { formatDate, formatDuration, formatMoney, formatTime } from '../../lib/format'
 import { Button, Card } from '../ui'
 import { getBookingStatusMeta } from './bookingStatus'
@@ -25,7 +26,7 @@ export const ClientBookingCard: React.FC<ClientBookingCardProps> = ({
   onAbortCancel,
 }) => {
   const statusMeta = getBookingStatusMeta(item.status)
-  const servicesLabel = item.services.map((s) => s.name_snapshot).join(' + ')
+  const servicesLabel = formatGroupedServices(item.services, ' + ')
   const startLabel = formatTime(item.local_start_time)
   const endLabel = formatTime(item.local_end_time)
 

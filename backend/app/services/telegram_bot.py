@@ -6,6 +6,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.time_utils import from_utc
+from app.services.slots import format_grouped_service_names
 
 logger = logging.getLogger(__name__)
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -137,7 +138,7 @@ async def notify_client_booking_approved(
     total_price: int,
 ) -> bool:
     date_str, time_str = _format_local_datetime(starts_at_utc, tz_name)
-    services_text = ", ".join(service_names)
+    services_text = format_grouped_service_names(service_names)
     text = (
         "Ваша запись подтверждена.\n"
         f"Дата и время: {date_str} в {time_str}\n"
@@ -171,7 +172,7 @@ async def notify_client_manual_appointment_created(
     total_price: int,
 ) -> bool:
     date_str, time_str = _format_local_datetime(starts_at_utc, tz_name)
-    services_text = ", ".join(service_names)
+    services_text = format_grouped_service_names(service_names)
     text = (
         "Мастер записал вас на маникюр.\n"
         f"Дата и время: {date_str} в {time_str}\n"

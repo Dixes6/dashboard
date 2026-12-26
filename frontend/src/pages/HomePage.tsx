@@ -20,6 +20,7 @@ import { AppointmentFormSheet } from '../components/appointments/AppointmentForm
 import { AppointmentDetailSheet } from '../components/appointments/AppointmentDetailSheet'
 import { EntrySheet } from '../components/finance/EntrySheet'
 import { useNotificationsDrawer } from '../components/notifications/NotificationsDrawerContext'
+import { formatGroupedServices } from '../lib/appointments'
 import {
   formatMoney,
   formatDate,
@@ -412,7 +413,7 @@ export const HomePage: React.FC = () => {
                 {next.client.name}
               </span>
               <span className="text-sm text-muted leading-normal mt-0.5 truncate">
-                {next.services.map((s) => s.name_snapshot).join(', ')} · {formatDuration(nextTotalDuration)}
+                {formatGroupedServices(next.services, ', ')} · {formatDuration(nextTotalDuration)}
               </span>
             </div>
             <div className="shrink-0 text-right">
@@ -515,7 +516,7 @@ export const HomePage: React.FC = () => {
                             {apt.client.name}
                           </span>
                           <span className="text-[13px] text-muted leading-tight mt-0.5 truncate">
-                            {apt.services.map((s) => s.name_snapshot).join(', ')}
+                            {formatGroupedServices(apt.services, ', ')}
                           </span>
                         </div>
 

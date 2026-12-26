@@ -149,7 +149,7 @@ async def get_services(
 async def get_slots(
     _account: CurrentClientAccount,
     db: DbSession,
-    service_ids: Annotated[list[int], Query(min_length=1, max_length=20)],
+    service_ids: Annotated[list[int], Query(min_length=1, max_length=50)],
     date_from: date,
     date_to: date,
 ):

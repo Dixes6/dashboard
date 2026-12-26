@@ -1238,6 +1238,11 @@ export interface components {
             price: number;
             /** Duration Minutes */
             duration_minutes: number;
+            /**
+             * Allow Multiple
+             * @default false
+             */
+            allow_multiple: boolean;
         };
         /** ClientSlotsResponse */
         ClientSlotsResponse: {
@@ -1620,6 +1625,12 @@ export interface components {
              * @default true
              */
             is_active: boolean;
+            /**
+             * Allow Multiple
+             * @description Можно выбрать несколько штук одной услуги
+             * @default false
+             */
+            allow_multiple: boolean;
         };
         /** ServiceResponse */
         ServiceResponse: {
@@ -1635,6 +1646,8 @@ export interface components {
             sort_order: number;
             /** Is Active */
             is_active: boolean;
+            /** Allow Multiple */
+            allow_multiple: boolean;
             /**
              * Created At
              * Format: date-time
@@ -1658,6 +1671,8 @@ export interface components {
             sort_order?: number | null;
             /** Is Active */
             is_active?: boolean | null;
+            /** Allow Multiple */
+            allow_multiple?: boolean | null;
         };
         /** SettingResponse */
         SettingResponse: {

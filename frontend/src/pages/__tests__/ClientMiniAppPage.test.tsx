@@ -278,8 +278,8 @@ describe('ClientMiniAppPage', () => {
       needs_profile: false,
     }
     const services: ClientServiceResponse[] = [
-      { id: 10, name: 'Маникюр с покрытием', price: 2000, duration_minutes: 90 },
-      { id: 11, name: 'Снятие покрытия', price: 500, duration_minutes: 30 },
+      { id: 10, name: 'Маникюр с покрытием', price: 2000, duration_minutes: 90, allow_multiple: false },
+      { id: 11, name: 'Снятие покрытия', price: 500, duration_minutes: 30, allow_multiple: false },
     ]
     const slotsResponse: ClientSlotsResponse = {
       total_duration_minutes: 90,
@@ -415,5 +415,109 @@ describe('ClientMiniAppPage', () => {
     // Возврат в личный кабинет и отображение созданной заявки
     expect(await screen.findByRole('heading', { name: 'Здравствуйте, Мария' })).toBeTruthy()
     expect(await screen.findByText('Френч')).toBeTruthy()
+  })
+
+  it('supports quantity stepper and quick presets for allow_multiple services', async () => {
+    installTelegramMock('query_id=test&user=123&hash=abc')
+    const slotDate = createFutureDateKey(2)
+    const config: ClientConfigResponse = {
+      business_name: null,
+      master_telegram: null,
+      master_whatsapp: null,
+    }
+    const profile: ClientProfileResponse = {
+      id: 4,
+      telegram_user_id: 444,
+      telegram_username: 'olga',
+      first_name: 'Ольга',
+      name: 'Ольга',
+      phone: '+79994445566',
+      needs_profile: false,
+    }
+    const services: ClientServiceResponse[] = [
+      { id: 20, name: 'Ремонт 1 ногтя', price: 200, duration_minutes: 10, allow_multiple: true },
+    ]
+    const slotsResponse: ClientSlotsResponse = {
+      total_duration_minutes: 50,
+      total_price: 1000,
+      timezone: 'Europe/Moscow',
+      days: [
+        {
+          date: slotDate,
+          slots: [
+            {
+              starts_at: `${slotDate}T08:00:00Z`,
+              ends_at: `${slotDate}T08:50:00Z`,
+              local_start_time: '11:00:00',
+              local_end_time: '11:50:00',
+            },
+          ],
+        },
+      ],
+    }
+
+    let createdPayload: unknown = null
+    fetchMock.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/api/client/config') return Promise.resolve(jsonResponse(config))
+      if (url === '/api/client/me') return Promise.resolve(jsonResponse(profile))
+      if (url === '/api/client/services') return Promise.resolve(jsonResponse(services))
+      if (url.startsWith('/api/client/slots?')) return Promise.resolve(jsonResponse(slotsResponse))
+      if (url === '/api/client/bookings') return Promise.resolve(jsonResponse({ upcoming: [], past: [] }))
+      if (url === '/api/client/booking-requests' && init?.method === 'POST') {
+        createdPayload = init.body ? JSON.parse(String(init.body)) : null
+        return Promise.resolve(
+          jsonResponse(
+            {
+              kind: 'request',
+              id: 101,
+              starts_at: `${slotDate}T08:00:00Z`,
+              ends_at: `${slotDate}T08:50:00Z`,
+              local_date: slotDate,
+              local_start_time: '11:00:00',
+              local_end_time: '11:50:00',
+              status: 'pending',
+              total_duration_minutes: 50,
+              final_price: 1000,
+              services: Array.from({ length: 5 }, (_, idx) => ({
+                service_id: 20,
+                name_snapshot: 'Ремонт 1 ногтя',
+                price_snapshot: 200,
+                duration_snapshot: 10,
+                position: idx,
+              })),
+              client_note: null,
+              rejection_reason: null,
+              can_cancel: true,
+              created_at: `${slotDate}T06:00:00Z`,
+            },
+            201,
+          ),
+        )
+      }
+      return Promise.resolve(jsonResponse({ detail: 'Not found' }, 404))
+    })
+
+    renderMiniApp()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Записаться на маникюр' }))
+    fireEvent.click(await screen.findByText('Ремонт 1 ногтя'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Выбрать 5 шт. для Ремонт 1 ногтя' }))
+
+    expect(screen.getAllByText('1 000 ₽').length).toBeGreaterThanOrEqual(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Выбрать дату' }))
+    fireEvent.click(await screen.findByRole('button', { name: '11:00' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Перейти к подтверждению' }))
+
+    expect(await screen.findByText('Ремонт 1 ногтя × 5')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить заявку' }))
+
+    await waitFor(() => {
+      expect(createdPayload).toEqual({
+        service_ids: [20, 20, 20, 20, 20],
+        starts_at: `${slotDate}T08:00:00Z`,
+        note: null,
+      })
+    })
   })
 })

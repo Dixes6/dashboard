@@ -633,8 +633,8 @@ def test_client_portal_input_limits_and_non_ascii_init_data(client: TestClient):
 
     _client_login(client, tg_id)
 
-    # Больше 20 service_ids в GET /api/client/slots -> 422
-    many_ids = [("service_ids", str(i)) for i in range(1, 22)]
+    # Больше 50 service_ids в GET /api/client/slots -> 422
+    many_ids = [("service_ids", str(i)) for i in range(1, 52)]
     today_iso = date.today().isoformat()
     res_slots = client.get(
         "/api/client/slots",
@@ -642,11 +642,11 @@ def test_client_portal_input_limits_and_non_ascii_init_data(client: TestClient):
     )
     assert res_slots.status_code == 422
 
-    # Больше 20 service_ids в POST /api/client/booking-requests -> 422
+    # Больше 50 service_ids в POST /api/client/booking-requests -> 422
     future_iso = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
     res_req_many = client.post(
         "/api/client/booking-requests",
-        json={"service_ids": list(range(1, 22)), "starts_at": future_iso},
+        json={"service_ids": list(range(1, 52)), "starts_at": future_iso},
     )
     assert res_req_many.status_code == 422
 
@@ -982,3 +982,139 @@ def test_same_day_booking_is_rejected_in_slots_and_request(client: TestClient):
         json={"service_ids": [svc_id], "starts_at": days[0]["slots"][0]["starts_at"]},
     )
     assert res_tomorrow.status_code == 201
+
+
+def test_allow_multiple_services_validation_and_grouping(client: TestClient, test_user):
+    """Проверка флага allow_multiple на API услуг, слотов, заявок и группировки push-текста."""
+    import asyncio
+
+    from app.services.slots import format_grouped_service_names
+
+    assert (
+        format_grouped_service_names(["Ремонт 1 ногтя", "Маникюр", "Ремонт 1 ногтя"])
+        == "Ремонт 1 ногтя × 2, Маникюр"
+    )
+
+    _login(client, test_user)
+    svc_single = client.post(
+        "/api/services",
+        json={"name": "Маникюр", "price": 2000, "duration_minutes": 90},
+    )
+    assert svc_single.status_code == 201
+    assert svc_single.json()["allow_multiple"] is False
+
+    svc_multi = client.post(
+        "/api/services",
+        json={
+            "name": "Ремонт 1 ногтя",
+            "price": 200,
+            "duration_minutes": 10,
+            "allow_multiple": True,
+        },
+    )
+    assert svc_multi.status_code == 201
+    assert svc_multi.json()["allow_multiple"] is True
+
+    single_id = svc_single.json()["id"]
+    multi_id = svc_multi.json()["id"]
+
+    # Переключение тумблера через PATCH
+    patched = client.patch(f"/api/services/{multi_id}", json={"allow_multiple": False})
+    assert patched.status_code == 200
+    assert patched.json()["allow_multiple"] is False
+    patched_back = client.patch(f"/api/services/{multi_id}", json={"allow_multiple": True})
+    assert patched_back.status_code == 200
+    assert patched_back.json()["allow_multiple"] is True
+
+    target_date = date.today() + timedelta(days=3)
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(
+                Setting(
+                    id=1,
+                    business_name="",
+                    timezone="Europe/Moscow",
+                    slot_step_minutes=15,
+                )
+            )
+            session.add(
+                WorkWindow(
+                    date=target_date,
+                    start_time=datetime(2026, 1, 1, 10, 0).time(),
+                    end_time=datetime(2026, 1, 1, 18, 0).time(),
+                )
+            )
+            tg = TelegramAccount(
+                telegram_user_id=5005,
+                name="Марина",
+                phone="79995000005",
+            )
+            session.add(tg)
+            await session.commit()
+            return tg.id
+
+    tg_id = asyncio.run(_seed())
+    client.cookies.clear()
+    _client_login(client, tg_id)
+
+    # Клиентский список услуг отдаёт allow_multiple
+    services_res = client.get("/api/client/services")
+    assert services_res.status_code == 200
+    by_id = {s["id"]: s for s in services_res.json()}
+    assert by_id[single_id]["allow_multiple"] is False
+    assert by_id[multi_id]["allow_multiple"] is True
+
+    # Услуга без allow_multiple: дубликат -> 422
+    res_dup_forbidden = client.get(
+        "/api/client/slots",
+        params={
+            "service_ids": [single_id, single_id],
+            "date_from": target_date.isoformat(),
+            "date_to": target_date.isoformat(),
+        },
+    )
+    assert res_dup_forbidden.status_code == 422
+
+    # Услуга с allow_multiple: больше 10 шт. -> 422
+    res_too_many = client.get(
+        "/api/client/slots",
+        params={
+            "service_ids": [multi_id] * 11,
+            "date_from": target_date.isoformat(),
+            "date_to": target_date.isoformat(),
+        },
+    )
+    assert res_too_many.status_code == 422
+
+    # 1 маникюр + 5 ремонтов: цена и длительность умножаются
+    combo_ids = [single_id] + [multi_id] * 5
+    res_slots = client.get(
+        "/api/client/slots",
+        params={
+            "service_ids": combo_ids,
+            "date_from": target_date.isoformat(),
+            "date_to": target_date.isoformat(),
+        },
+    )
+    assert res_slots.status_code == 200
+    slots_payload = res_slots.json()
+    assert slots_payload["total_price"] == 2000 + 5 * 200
+    assert slots_payload["total_duration_minutes"] == 90 + 5 * 10
+
+    first_slot = slots_payload["days"][0]["slots"][0]
+    res_create = client.post(
+        "/api/client/booking-requests",
+        json={"service_ids": combo_ids, "starts_at": first_slot["starts_at"]},
+    )
+    assert res_create.status_code == 201
+    assert res_create.json()["final_price"] == 3000
+    assert res_create.json()["total_duration_minutes"] == 140
+
+    async def _check_notif():
+        async with async_test_session_maker() as session:
+            notif = (await session.execute(select(MasterNotification))).scalar_one()
+            assert "Ремонт 1 ногтя × 5" in notif.body
+            assert "Маникюр" in notif.body
+
+    asyncio.run(_check_notif())

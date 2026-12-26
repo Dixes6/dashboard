@@ -27,6 +27,7 @@ function makeServices(count: number): ServiceResponse[] {
     price: 1500 + idx * 100,
     duration_minutes: 60,
     is_active: true,
+    allow_multiple: false,
     sort_order: idx,
     created_at: '2026-12-01T10:00:00Z',
     updated_at: '2026-12-01T10:00:00Z',

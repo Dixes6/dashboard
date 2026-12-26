@@ -24,7 +24,11 @@ from app.models.telegram_account import TelegramAccount
 from app.models.work_window import WorkWindow
 from app.services.appointments import APPOINTMENT_LOCK_KEY
 from app.services.settings import get_or_create_settings
-from app.services.slots import load_active_services_ordered, work_windows_to_utc_intervals
+from app.services.slots import (
+    format_grouped_service_names,
+    load_active_services_ordered,
+    work_windows_to_utc_intervals,
+)
 from app.services.web_push import send_push_to_masters
 
 
@@ -241,7 +245,11 @@ async def create_booking_request(
             code="too_many_pending_requests",
         )
 
-    services = await load_active_services_ordered(db, service_ids)
+    services = await load_active_services_ordered(
+        db,
+        service_ids,
+        enforce_allow_multiple=True,
+    )
     settings_obj = await get_or_create_settings(db)
     tz_name = settings_obj.timezone
 
@@ -337,7 +345,7 @@ async def create_booking_request(
         )
 
     local_dt = from_utc(starts_at_utc, tz_name)
-    services_str = ", ".join(s.name for s in services)
+    services_str = format_grouped_service_names([s.name for s in services])
     push_title = f"Новая заявка: {account.name}"[:255]
     push_body = f"{local_dt.strftime('%d.%m.%Y')} в {local_dt.strftime('%H:%M')} · {services_str}"
     db.add(
@@ -503,7 +511,7 @@ async def cancel_client_appointment(
     tz_name = settings_obj.timezone
     local_dt = from_utc(appt.starts_at, tz_name)
     services = sorted(appt.appointment_services, key=lambda s: s.position)
-    services_str = ", ".join(s.name_snapshot for s in services)
+    services_str = format_grouped_service_names([s.name_snapshot for s in services])
     client_label = account.name or "Клиент"
 
     push_title = f"Отмена записи: {client_label}"[:255]

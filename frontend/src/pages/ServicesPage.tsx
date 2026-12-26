@@ -28,6 +28,7 @@ export const ServicesPage: React.FC = () => {
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
   const [duration, setDuration] = useState(60)
+  const [allowMultiple, setAllowMultiple] = useState(false)
 
   // Form validation errors
   const [nameError, setNameError] = useState<string | null>(null)
@@ -48,6 +49,7 @@ export const ServicesPage: React.FC = () => {
     setName('')
     setPrice('')
     setDuration(60)
+    setAllowMultiple(false)
     setNameError(null)
     setPriceError(null)
     setDurationError(null)
@@ -61,6 +63,7 @@ export const ServicesPage: React.FC = () => {
     setName(service.name)
     setPrice(service.price.toString())
     setDuration(service.duration_minutes)
+    setAllowMultiple(Boolean(service.allow_multiple))
     setNameError(null)
     setPriceError(null)
     setDurationError(null)
@@ -120,6 +123,7 @@ export const ServicesPage: React.FC = () => {
             name: trimmedName,
             price: parsedPrice,
             duration_minutes: durationMinutes,
+            allow_multiple: allowMultiple,
           },
         })
         showToast('Услуга успешно обновлена', 'success')
@@ -131,6 +135,7 @@ export const ServicesPage: React.FC = () => {
           duration_minutes: durationMinutes,
           sort_order: nextSortOrder,
           is_active: true,
+          allow_multiple: allowMultiple,
         })
         showToast('Услуга успешно создана', 'success')
       }
@@ -297,8 +302,13 @@ export const ServicesPage: React.FC = () => {
                   <h3 className="text-base font-semibold text-text truncate">
                     {service.name}
                   </h3>
-                  <div className="text-xs text-muted mt-0.5">
-                    {formatDuration(service.duration_minutes)}
+                  <div className="text-xs text-muted mt-0.5 flex items-center gap-1.5 flex-wrap">
+                    <span>{formatDuration(service.duration_minutes)}</span>
+                    {service.allow_multiple ? (
+                      <span className="px-1.5 py-0.5 rounded bg-primary-soft text-primary-ink font-medium">
+                        по шт.
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 
@@ -486,6 +496,35 @@ export const ServicesPage: React.FC = () => {
               })}
             </div>
           </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={allowMultiple}
+            onClick={() => setAllowMultiple((prev) => !prev)}
+            className="w-full min-h-[56px] px-3.5 py-2.5 rounded-btn border border-border bg-bg/60 hover:border-primary/40 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <div className="min-w-0">
+              <span className="block text-sm font-medium text-text">
+                Можно выбрать несколько штук
+              </span>
+              <span className="block text-xs text-muted mt-0.5">
+                Например, ремонт или дизайн за 1 ноготь — можно указать количество
+              </span>
+            </div>
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-7 w-12 shrink-0 rounded-full border-2 border-transparent transition-colors duration-150 ${
+                allowMultiple ? 'bg-primary' : 'bg-border'
+              }`}
+            >
+              <span
+                className={`inline-block h-6 w-6 rounded-full bg-surface shadow-soft transition-transform duration-150 ${
+                  allowMultiple ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </span>
+          </button>
 
           {generalError ? (
             <div

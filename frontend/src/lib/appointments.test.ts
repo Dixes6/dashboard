@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { computeTotals, computeEnd, digitsOnly, splitClientSearchInput } from './appointments'
+import {
+  computeTotals,
+  computeEnd,
+  countServiceIds,
+  digitsOnly,
+  formatGroupedServices,
+  groupServiceSnapshots,
+  setServiceQuantity,
+  splitClientSearchInput,
+} from './appointments'
 
 describe('computeTotals', () => {
   it('возвращает нули для пустого списка', () => {
@@ -100,5 +109,49 @@ describe('splitClientSearchInput', () => {
 
   it('пустая строка даёт пустые поля', () => {
     expect(splitClientSearchInput('   ')).toEqual({ name: '', phone: '' })
+  })
+})
+
+describe('service quantities and grouping', () => {
+  it('countServiceIds считает дубликаты', () => {
+    const counts = countServiceIds([1, 2, 1, 1, 3])
+    expect(counts.get(1)).toBe(3)
+    expect(counts.get(2)).toBe(1)
+    expect(counts.get(3)).toBe(1)
+  })
+
+  it('setServiceQuantity сохраняет порядок и удаляет при 0', () => {
+    expect(setServiceQuantity([1, 2], 1, 3)).toEqual([1, 1, 1, 2])
+    expect(setServiceQuantity([1, 2, 1], 1, 0)).toEqual([2])
+    expect(setServiceQuantity([1, 2], 5, 2)).toEqual([1, 2, 5, 5])
+  })
+
+  it('groupServiceSnapshots и formatGroupedServices группируют повторы', () => {
+    const items = [
+      { service_id: 1, name_snapshot: 'Ремонт 1 ногтя', price_snapshot: 200, duration_snapshot: 10 },
+      { service_id: 2, name_snapshot: 'Маникюр', price_snapshot: 2000, duration_snapshot: 90 },
+      { service_id: 1, name_snapshot: 'Ремонт 1 ногтя', price_snapshot: 200, duration_snapshot: 10 },
+    ]
+    expect(groupServiceSnapshots(items)).toEqual([
+      {
+        service_id: 1,
+        name_snapshot: 'Ремонт 1 ногтя',
+        count: 2,
+        unit_price: 200,
+        unit_duration: 10,
+        total_price: 400,
+        total_duration: 20,
+      },
+      {
+        service_id: 2,
+        name_snapshot: 'Маникюр',
+        count: 1,
+        unit_price: 2000,
+        unit_duration: 90,
+        total_price: 2000,
+        total_duration: 90,
+      },
+    ])
+    expect(formatGroupedServices(items, ' + ')).toBe('Ремонт 1 ногтя × 2 + Маникюр')
   })
 })

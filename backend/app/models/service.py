@@ -19,6 +19,12 @@ class Service(Base):
         server_default="true",
         nullable=False,
     )
+    allow_multiple: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false",
+        nullable=False,
+    )
     sort_order: Mapped[int] = mapped_column(
         Integer,
         default=0,

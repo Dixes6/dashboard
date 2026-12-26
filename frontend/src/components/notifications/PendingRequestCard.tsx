@@ -18,6 +18,7 @@ import {
   type MasterBookingRequestResponse,
   type MasterClientBrief,
 } from '../../api/masterNotifications'
+import { formatGroupedServices } from '../../lib/appointments'
 import { formatDate, formatDuration, formatMoney, formatPhone, formatTime } from '../../lib/format'
 import { formatClientTelegramLabel, getClientTelegramHref } from '../../lib/telegramLinks'
 import { Button, Card, Input, useToast } from '../ui'
@@ -101,7 +102,7 @@ export const PendingRequestCard: React.FC<PendingRequestCardProps> = ({ request 
     () => request.services.reduce((sum, service) => sum + service.duration_snapshot, 0),
     [request.services],
   )
-  const servicesLabel = request.services.map((service) => service.name_snapshot).join(' + ')
+  const servicesLabel = formatGroupedServices(request.services, ' + ')
 
   const tgHref = getClientTelegramHref(
     request.telegram_account.telegram_user_id,

@@ -28,6 +28,7 @@ async def create_service(db: AsyncSession, data: ServiceCreate) -> Service:
         duration_minutes=data.duration_minutes,
         sort_order=data.sort_order,
         is_active=data.is_active,
+        allow_multiple=data.allow_multiple,
     )
     db.add(service)
     await db.commit()
@@ -52,6 +53,8 @@ async def update_service(
         service.sort_order = data.sort_order
     if data.is_active is not None:
         service.is_active = data.is_active
+    if data.allow_multiple is not None:
+        service.allow_multiple = data.allow_multiple
 
     await db.commit()
     await db.refresh(service)

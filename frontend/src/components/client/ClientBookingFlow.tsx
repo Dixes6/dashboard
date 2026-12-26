@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { CalendarDays, Check, ChevronLeft, Clock } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, Clock, Plus } from 'lucide-react'
 import {
   useClientServices,
   useClientSlots,
@@ -8,8 +8,13 @@ import {
   type SlotItemResponse,
 } from '../../api/clientPortal'
 import { getApiErrorCode } from '../../api/clientPortalClient'
+import {
+  MAX_TOTAL_SERVICES,
+  countServiceIds,
+  setServiceQuantity,
+} from '../../lib/appointments'
 import { formatDate, formatDuration, formatMoney, formatTime } from '../../lib/format'
-import { Button, Card, Spinner, useToast } from '../ui'
+import { Button, Card, ServiceQuantityControls, Spinner, useToast } from '../ui'
 import { ClientBookingCalendar } from './ClientBookingCalendar'
 
 export type BookingStep = 1 | 2 | 3
@@ -127,10 +132,40 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
     return currentDaySlots.find((slot) => slot.starts_at === selectedSlot.starts_at) ?? null
   }, [selectedSlot, currentDaySlots])
 
+  const serviceCounts = useMemo(
+    () => countServiceIds(selectedServiceIds),
+    [selectedServiceIds],
+  )
+
+  const groupedSelectedServices = useMemo(() => {
+    const result: { service: ClientServiceResponse; count: number }[] = []
+    const seen = new Set<number>()
+    for (const id of selectedServiceIds) {
+      if (seen.has(id)) continue
+      seen.add(id)
+      const service = services.find((item) => item.id === id)
+      if (service) {
+        result.push({ service, count: serviceCounts.get(id) ?? 1 })
+      }
+    }
+    return result
+  }, [selectedServiceIds, services, serviceCounts])
+
+  const canAddMoreServices = selectedServiceIds.length < MAX_TOTAL_SERVICES
+
   const toggleService = (serviceId: number) => {
-    setSelectedServiceIds((prev) =>
-      prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId],
-    )
+    const current = serviceCounts.get(serviceId) ?? 0
+    if (current > 0) {
+      setSelectedServiceIds((prev) => setServiceQuantity(prev, serviceId, 0))
+    } else if (canAddMoreServices) {
+      setSelectedServiceIds((prev) => setServiceQuantity(prev, serviceId, 1))
+    }
+    setSelectedSlot(null)
+    setSubmitError(null)
+  }
+
+  const updateServiceQuantity = (serviceId: number, nextQuantity: number) => {
+    setSelectedServiceIds((prev) => setServiceQuantity(prev, serviceId, nextQuantity))
     setSelectedSlot(null)
     setSubmitError(null)
   }
@@ -207,15 +242,58 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
         ) : (
           <div className="flex flex-col gap-2.5" role="list" aria-label="Список услуг">
             {services.map((service) => {
-              const isSelected = selectedServiceIds.includes(service.id)
+              const count = serviceCounts.get(service.id) ?? 0
+              const isSelected = count > 0
+
+              if (isSelected && service.allow_multiple) {
+                return (
+                  <div
+                    key={service.id}
+                    role="listitem"
+                    className="w-full text-left p-4 rounded-card border bg-primary-soft/60 border-primary shadow-soft flex flex-col gap-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold text-text leading-snug">
+                          {service.name}
+                        </div>
+                        <div className="flex items-center gap-2 mt-1.5 text-sm flex-wrap">
+                          <span className="font-bold text-text">
+                            {formatMoney(service.price * count)}
+                          </span>
+                          {count > 1 ? (
+                            <span className="text-muted">
+                              ({formatMoney(service.price)} × {count})
+                            </span>
+                          ) : null}
+                          <span className="text-border">·</span>
+                          <span className="text-muted inline-flex items-center gap-1">
+                            <Clock className="w-4 h-4" />
+                            {formatDuration(service.duration_minutes * count)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <ServiceQuantityControls
+                      serviceName={service.name}
+                      quantity={count}
+                      totalSelectedCount={selectedServiceIds.length}
+                      onChange={(nextQty) => updateServiceQuantity(service.id, nextQty)}
+                    />
+                  </div>
+                )
+              }
+
               return (
                 <button
                   key={service.id}
                   type="button"
                   role="listitem"
                   aria-pressed={isSelected}
+                  disabled={!isSelected && !canAddMoreServices}
                   onClick={() => toggleService(service.id)}
-                  className={`w-full text-left p-4 rounded-card border transition-colors cursor-pointer min-h-[68px] flex items-start justify-between gap-3 ${
+                  className={`w-full text-left p-4 rounded-card border transition-colors cursor-pointer min-h-[68px] flex items-start justify-between gap-3 disabled:opacity-50 disabled:cursor-not-allowed ${
                     isSelected
                       ? 'bg-primary-soft/60 border-primary shadow-soft'
                       : 'bg-surface border-border hover:border-primary/40 shadow-soft'
@@ -225,26 +303,38 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
                     <div className="text-sm font-semibold text-text leading-snug">
                       {service.name}
                     </div>
-                    <div className="flex items-center gap-2 mt-1.5 text-sm">
+                    <div className="flex items-center gap-2 mt-1.5 text-sm flex-wrap">
                       <span className="font-bold text-text">{formatMoney(service.price)}</span>
                       <span className="text-border">·</span>
                       <span className="text-muted inline-flex items-center gap-1">
                         <Clock className="w-4 h-4" />
                         {formatDuration(service.duration_minutes)}
                       </span>
+                      {service.allow_multiple ? (
+                        <span className="text-muted">· можно несколько</span>
+                      ) : null}
                     </div>
                   </div>
 
-                  <div
-                    className={`w-7 h-7 min-w-[28px] rounded-full border-2 flex items-center justify-center mt-0.5 transition-colors ${
-                      isSelected
-                        ? 'bg-primary border-primary text-surface'
-                        : 'border-border bg-surface text-transparent'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    <Check className="w-4 h-4" />
-                  </div>
+                  {service.allow_multiple ? (
+                    <div
+                      className="w-8 h-8 min-w-[32px] rounded-full bg-primary-soft text-primary flex items-center justify-center mt-0.5"
+                      aria-hidden="true"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </div>
+                  ) : (
+                    <div
+                      className={`w-7 h-7 min-w-[28px] rounded-full border-2 flex items-center justify-center mt-0.5 transition-colors ${
+                        isSelected
+                          ? 'bg-primary border-primary text-surface'
+                          : 'border-border bg-surface text-transparent'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <Check className="w-4 h-4" />
+                    </div>
+                  )}
                 </button>
               )
             })}
@@ -455,10 +545,14 @@ export const ClientBookingFlow: React.FC<ClientBookingFlowProps> = ({
 
         <div className="flex flex-col gap-2 pb-3 border-b border-border">
           <div className="text-sm text-muted font-medium">Выбранные услуги</div>
-          {selectedServices.map((service) => (
+          {groupedSelectedServices.map(({ service, count }) => (
             <div key={service.id} className="flex items-start justify-between gap-3 text-sm">
-              <span className="text-text">{service.name}</span>
-              <span className="font-semibold text-text shrink-0">{formatMoney(service.price)}</span>
+              <span className="text-text">
+                {count > 1 ? `${service.name} × ${count}` : service.name}
+              </span>
+              <span className="font-semibold text-text shrink-0">
+                {formatMoney(service.price * count)}
+              </span>
             </div>
           ))}
         </div>

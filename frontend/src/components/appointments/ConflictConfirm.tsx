@@ -3,6 +3,7 @@ import type { NeedsConfirmationDetail } from '../../api/appointments'
 import type { DuplicateClientDetail, DuplicateClientMatch } from '../../api/clients'
 import type { AppointmentResponse, WorkWindowResponse } from '../../api'
 import { formatPhone, formatTime } from '../../lib'
+import { formatGroupedServices } from '../../lib/appointments'
 
 interface ConflictConfirmProps {
   detail?: NeedsConfirmationDetail
@@ -134,7 +135,7 @@ export const ConflictConfirm: React.FC<ConflictConfirmProps> = (props) => {
   const getOverlapInfo = (id: number): string => {
     const apt = dayAppointments.find((a) => a.id === id)
     if (!apt) return `Запись #${id}`
-    const services = apt.services.map((s) => s.name_snapshot).join(', ')
+    const services = formatGroupedServices(apt.services, ', ')
     const timeStr = `${formatTime(apt.local_start_time)}–${formatTime(apt.local_end_time)}`
     return `${apt.client.name}, ${timeStr}${services ? ` (${services})` : ''}`
   }

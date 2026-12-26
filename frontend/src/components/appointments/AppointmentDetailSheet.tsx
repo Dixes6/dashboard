@@ -23,7 +23,12 @@ import {
   formatTime,
   formatDuration,
 } from '../../lib'
-import { computeTotals, computeEnd, digitsOnly } from '../../lib/appointments'
+import {
+  computeTotals,
+  computeEnd,
+  digitsOnly,
+  groupServiceSnapshots,
+} from '../../lib/appointments'
 import { getClientTelegramHref } from '../../lib/telegramLinks'
 
 type SettingResponse = components['schemas']['SettingResponse']
@@ -499,16 +504,21 @@ const AppointmentDetailInner: React.FC<{
           <div>
             <p className="text-xs text-muted font-medium mb-2">Услуги</p>
             <ul className="divide-y divide-border border border-border rounded-btn overflow-hidden">
-              {appointment.services.map((svc, idx) => (
+              {groupServiceSnapshots(appointment.services).map((svc) => (
                 <li
-                  key={`${svc.service_id}-${svc.position ?? idx}`}
+                  key={svc.service_id}
                   className="p-3 flex justify-between items-center text-sm bg-surface"
                 >
                   <div>
-                    <p className="font-semibold text-text">{svc.name_snapshot}</p>
-                    <p className="text-xs text-muted">{formatDuration(svc.duration_snapshot)}</p>
+                    <p className="font-semibold text-text">
+                      {svc.count > 1 ? `${svc.name_snapshot} × ${svc.count}` : svc.name_snapshot}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {formatDuration(svc.total_duration)}
+                      {svc.count > 1 ? ` · ${formatMoney(svc.unit_price)} × ${svc.count}` : ''}
+                    </p>
                   </div>
-                  <span className="font-bold text-text">{formatMoney(svc.price_snapshot)}</span>
+                  <span className="font-bold text-text">{formatMoney(svc.total_price)}</span>
                 </li>
               ))}
             </ul>

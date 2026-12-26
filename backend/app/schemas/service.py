@@ -9,6 +9,10 @@ class ServiceCreate(BaseModel):
     duration_minutes: int = Field(..., ge=1, le=1440, description="Длительность в минутах")
     sort_order: int = Field(default=0, description="Порядок сортировки")
     is_active: bool = Field(default=True, description="Флаг активности")
+    allow_multiple: bool = Field(
+        default=False,
+        description="Можно выбрать несколько штук одной услуги",
+    )
 
     @field_validator("name")
     @classmethod
@@ -25,6 +29,7 @@ class ServiceUpdate(BaseModel):
     duration_minutes: int | None = Field(default=None, ge=1, le=1440)
     sort_order: int | None = None
     is_active: bool | None = None
+    allow_multiple: bool | None = None
 
     @field_validator("name")
     @classmethod
@@ -44,6 +49,7 @@ class ServiceResponse(BaseModel):
     duration_minutes: int
     sort_order: int
     is_active: bool
+    allow_multiple: bool
     created_at: datetime
     updated_at: datetime
 

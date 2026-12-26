@@ -1,5 +1,6 @@
 import zoneinfo
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -15,6 +16,15 @@ from app.models.work_window import WorkWindow
 from app.services.settings import get_or_create_settings
 
 MAX_SLOT_RANGE_DAYS = 62
+MAX_CLIENT_SERVICE_QUANTITY = 10
+
+
+def format_grouped_service_names(names: Sequence[str], separator: str = ", ") -> str:
+    """Группирует повторяющиеся названия услуг в порядке первого появления: 'Услуга × 5'."""
+    counts = Counter(names)
+    return separator.join(
+        f"{name} × {count}" if count > 1 else name for name, count in counts.items()
+    )
 
 
 def merge_intervals(
@@ -71,8 +81,10 @@ def subtract_intervals(
 async def load_active_services_ordered(
     db: AsyncSession,
     service_ids: list[int],
+    *,
+    enforce_allow_multiple: bool = False,
 ) -> list[Service]:
-    """Загружает активные услуги в переданном порядке (дубликаты разрешены)."""
+    """Загружает активные услуги в переданном порядке (дубликаты по правилам флага)."""
     if not service_ids:
         raise ValueError("Необходимо указать хотя бы одну услугу")
 
@@ -88,6 +100,18 @@ async def load_active_services_ordered(
         if not svc.is_active:
             raise ValueError(f"Услуга '{svc.name}' (id={sid}) неактивна")
         ordered.append(svc)
+
+    if enforce_allow_multiple:
+        counts = Counter(service_ids)
+        for sid, count in counts.items():
+            svc = services_map[sid]
+            if count > 1 and not svc.allow_multiple:
+                raise ValueError(f"Услугу '{svc.name}' нельзя выбрать несколько раз")
+            if count > MAX_CLIENT_SERVICE_QUANTITY:
+                raise ValueError(
+                    f"Услугу '{svc.name}' можно выбрать не более {MAX_CLIENT_SERVICE_QUANTITY} раз"
+                )
+
     return ordered
 
 
@@ -120,7 +144,11 @@ async def get_available_slots(
     if range_days > MAX_SLOT_RANGE_DAYS:
         raise ValueError(f"Максимальный диапазон дат — {MAX_SLOT_RANGE_DAYS} дня")
 
-    services = await load_active_services_ordered(db, service_ids)
+    services = await load_active_services_ordered(
+        db,
+        service_ids,
+        enforce_allow_multiple=True,
+    )
     total_duration = sum(s.duration_minutes for s in services)
     total_price = sum(s.price for s in services)
 
