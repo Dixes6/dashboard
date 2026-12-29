@@ -403,23 +403,25 @@ export const HomePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setSelectedAppointment(next)}
-            className="w-full text-left bg-primary-soft rounded-card p-[14px_16px] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer flex items-center justify-between gap-3 shadow-soft"
+            className="w-full text-left bg-primary-soft rounded-card p-[14px_16px] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer flex flex-col gap-0.5 shadow-soft"
           >
-            <div className="flex-1 min-w-0 flex flex-col">
-              <span className="text-sm font-semibold text-primary-ink leading-normal truncate">
-                {formatNextAppointmentHeader(next.local_date, next.local_start_time, timezone)}
-              </span>
-              <span className="text-[18px] font-extrabold text-text font-sans leading-tight mt-0.5 truncate">
-                {next.client.name}
-              </span>
-              <span className="text-sm text-muted leading-normal mt-0.5 truncate">
-                {formatGroupedServices(next.services, ', ')} · {formatDuration(nextTotalDuration)}
-              </span>
-            </div>
-            <div className="shrink-0 text-right">
-              <span className="text-[20px] font-extrabold text-text font-sans">
-                {formatMoney(next.final_price)}
-              </span>
+            <span className="text-sm font-semibold text-primary-ink leading-normal">
+              {formatNextAppointmentHeader(next.local_date, next.local_start_time, timezone)}
+            </span>
+            <div className="w-full flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0 flex flex-col">
+                <span className="text-[18px] font-extrabold text-text font-sans leading-tight truncate">
+                  {next.client.name}
+                </span>
+                <span className="text-sm text-muted leading-normal mt-0.5 truncate">
+                  {formatGroupedServices(next.services, ', ')} · {formatDuration(nextTotalDuration)}
+                </span>
+              </div>
+              <div className="shrink-0 text-right">
+                <span className="text-[20px] font-extrabold text-text font-sans">
+                  {formatMoney(next.final_price)}
+                </span>
+              </div>
             </div>
           </button>
         ) : (
@@ -715,11 +717,11 @@ export const HomePage: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="flex gap-2 pt-2">
+                <div className="flex flex-col gap-2 pt-2">
                   <Button
                     type="button"
                     variant="primary"
-                    className="flex-1 min-h-[44px]"
+                    className="w-full min-h-[44px]"
                     onClick={handleSaveDayWindows}
                     loading={isSavingDayWindows}
                   >
@@ -728,7 +730,7 @@ export const HomePage: React.FC = () => {
                   <Button
                     type="button"
                     variant="secondary"
-                    className="border-danger/30 text-danger hover:bg-danger/10 min-h-[44px]"
+                    className="w-full border-danger/30 text-danger hover:bg-danger/10 min-h-[44px]"
                     onClick={() => setConfirmDayOff(true)}
                   >
                     Сделать выходным

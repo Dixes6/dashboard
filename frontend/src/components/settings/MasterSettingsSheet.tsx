@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Bell, BellOff } from 'lucide-react'
+import { Bell, BellOff, ChevronDown } from 'lucide-react'
 import {
   usePushSubscribe,
   usePushUnsubscribe,
@@ -89,18 +89,27 @@ const SettingsFormInner: React.FC<SettingsFormInnerProps> = ({ settings, onSaved
         <label htmlFor="settings-timezone" className="text-sm font-medium text-text">
           Часовой пояс
         </label>
-        <select
-          id="settings-timezone"
-          value={timezone}
-          onChange={(e) => setTimezone(e.target.value)}
-          className="h-12 min-h-[48px] px-4 rounded-btn bg-surface border border-border text-text transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-surface"
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <div className="relative flex items-center justify-between gap-2 h-12 min-h-[48px] px-4 rounded-btn bg-surface border border-border transition-colors duration-150 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-surface">
+          <span className="text-sm text-text truncate pointer-events-none">
+            {options.find((option) => option.value === timezone)?.label ?? timezone}
+          </span>
+          <ChevronDown
+            className="w-4 h-4 text-muted shrink-0 pointer-events-none"
+            aria-hidden="true"
+          />
+          <select
+            id="settings-timezone"
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
         {timezoneChanged ? (
           <p
             role="status"

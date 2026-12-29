@@ -28,13 +28,13 @@ const STATUS_OPTIONS: { id: AppointmentStatus; label: string; activeClass: strin
     activeClass: 'bg-success text-surface shadow-soft border-success',
   },
   {
-    id: 'no_show',
-    label: 'Не пришёл',
+    id: 'cancelled',
+    label: 'Отменена',
     activeClass: 'bg-muted text-surface shadow-soft border-muted',
   },
   {
-    id: 'cancelled',
-    label: 'Отменена',
+    id: 'no_show',
+    label: 'Не пришёл',
     activeClass: 'bg-muted text-surface shadow-soft border-muted',
   },
 ]
