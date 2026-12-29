@@ -55,7 +55,7 @@ export const ServicePicker: React.FC<ServicePickerProps> = ({ selectedIds, onCha
 
   return (
     <div className="space-y-2">
-      <label className="text-xs text-muted font-medium">Услуги</label>
+      <label className="text-sm font-semibold text-text">Услуги</label>
 
       {visibleServices.length === 0 ? (
         <p className="text-sm text-muted py-2">Нет доступных услуг</p>
@@ -76,7 +76,7 @@ export const ServicePicker: React.FC<ServicePickerProps> = ({ selectedIds, onCha
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <span className="text-sm font-semibold block truncate">{svc.name}</span>
-                      <span className="text-xs text-muted">
+                      <span className="text-sm text-muted">
                         {formatDuration(svc.duration_minutes * count)}
                         {count > 1 ? ` · ${formatMoney(svc.price)} × ${count}` : ''}
                       </span>
@@ -111,7 +111,7 @@ export const ServicePicker: React.FC<ServicePickerProps> = ({ selectedIds, onCha
               >
                 <div className="flex-1 min-w-0">
                   <span className="text-sm font-semibold block truncate">{svc.name}</span>
-                  <span className="text-xs text-muted">
+                  <span className="text-sm text-muted">
                     {formatDuration(svc.duration_minutes)}
                     {svc.allow_multiple ? ' · можно несколько' : ''}
                   </span>
@@ -137,7 +137,7 @@ export const ServicePicker: React.FC<ServicePickerProps> = ({ selectedIds, onCha
         </div>
       )}
 
-      {error ? <p className="text-xs text-danger font-medium">{error}</p> : null}
+      {error ? <p className="text-sm text-danger font-medium">{error}</p> : null}
 
       {selectedIds.length > 0 ? (
         <div className="p-3 rounded-btn bg-bg border border-border text-sm text-text font-medium">

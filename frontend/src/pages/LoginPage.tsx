@@ -76,7 +76,7 @@ export const LoginPage: React.FC = () => {
           {loginError ? (
             <div
               role="alert"
-              className="text-xs text-danger font-medium p-2.5 rounded-btn bg-danger/10 border border-danger/20 text-center"
+              className="text-sm text-danger font-medium p-2.5 rounded-btn bg-danger/10 border border-danger/20 text-center"
             >
               {loginError}
             </div>

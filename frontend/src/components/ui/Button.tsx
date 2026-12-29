@@ -22,7 +22,7 @@ export const Button: React.FC<ButtonProps> = ({
     primary:
       'bg-primary text-surface hover:opacity-90 active:opacity-80 shadow-soft',
     secondary:
-      'bg-primary-soft text-primary hover:bg-border/60 active:bg-border/80 border border-border',
+      'bg-primary-soft text-primary-ink hover:bg-border/60 active:bg-border/80 border border-border',
     danger:
       'bg-danger text-surface hover:opacity-90 active:opacity-80 shadow-soft',
   }

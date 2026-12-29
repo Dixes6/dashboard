@@ -304,7 +304,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
 
           {/* 3. Дата и время */}
           <div className="space-y-2">
-            <label className="text-xs text-muted font-medium">Дата и время</label>
+            <label className="text-sm font-semibold text-text">Дата и время</label>
             <div className="flex gap-2">
               <input
                 type="date"
@@ -325,12 +325,12 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
               />
             </div>
             {validationErrors.date || validationErrors.time ? (
-              <p className="text-xs text-danger font-medium">
+              <p className="text-sm text-danger font-medium">
                 {validationErrors.date || validationErrors.time}
               </p>
             ) : null}
             {endTime && totals.minutes > 0 ? (
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 Окончание:{' '}
                 <span className="font-semibold text-text">{endTime}</span>
                 {' · '}
@@ -341,7 +341,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
 
           {/* 4. Статус: сетка 2×2 для читаемых кнопок на узких экранах */}
           <div className="space-y-1.5">
-            <label className="text-xs text-muted font-medium">Статус</label>
+            <label className="text-sm font-semibold text-text">Статус</label>
             <div className="grid grid-cols-2 gap-2">
               {STATUS_OPTIONS.map((st) => {
                 const isActive = status === st.id
@@ -378,14 +378,14 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
           {showNote ? (
             <div className="p-3 bg-bg rounded-btn border border-border space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="apt-note" className="text-xs text-muted font-medium">
+                <label htmlFor="apt-note" className="text-sm font-semibold text-text">
                   Заметка к записи
                 </label>
                 {note.length > 0 ? (
                   <button
                     type="button"
                     onClick={() => setNote('')}
-                    className="text-xs font-semibold text-muted hover:text-text px-2 py-1 rounded-btn hover:bg-border/40 transition-colors cursor-pointer min-h-[44px]"
+                    className="text-sm font-semibold text-muted hover:text-text px-2 py-1 rounded-btn hover:bg-border/40 transition-colors cursor-pointer min-h-[44px]"
                   >
                     Очистить
                   </button>
@@ -393,7 +393,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowNote(false)}
-                    className="text-xs font-semibold text-muted hover:text-text px-2 py-1 rounded-btn hover:bg-border/40 transition-colors cursor-pointer min-h-[44px]"
+                    className="text-sm font-semibold text-muted hover:text-text px-2 py-1 rounded-btn hover:bg-border/40 transition-colors cursor-pointer min-h-[44px]"
                   >
                     Скрыть
                   </button>

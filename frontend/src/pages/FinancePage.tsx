@@ -129,7 +129,7 @@ export const FinancePage: React.FC = () => {
               setSelectedMonth(currentMonth)
               setShowAllEntries(false)
             }}
-            className="text-xs font-semibold text-primary hover:text-primary-ink px-2.5 py-1.5 rounded-btn hover:bg-primary-soft/40 transition-colors cursor-pointer min-h-[44px] flex items-center justify-center"
+            className="text-sm font-semibold text-primary-ink hover:text-primary px-2.5 py-1.5 rounded-btn hover:bg-primary-soft/40 transition-colors cursor-pointer min-h-[44px] flex items-center justify-center"
           >
             К текущему месяцу
           </button>
@@ -178,7 +178,7 @@ export const FinancePage: React.FC = () => {
           <Button
             type="button"
             variant="secondary"
-            className="text-xs h-9 min-h-[44px] px-3.5 border-primary/30 text-primary hover:bg-primary-soft/40 font-semibold"
+            className="text-sm h-10 min-h-[44px] px-3.5 border-primary/30 hover:bg-primary-soft/40 font-semibold"
             onClick={() => {
               setEditingEntry(null)
               setEntrySheetOpen(true)
@@ -221,7 +221,7 @@ export const FinancePage: React.FC = () => {
                     className="w-full py-3 flex items-center justify-between text-left cursor-pointer transition-colors hover:bg-border/20 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-h-[44px] gap-2"
                   >
                     <div className="flex-1 min-w-0 flex flex-col pr-2">
-                      <span className="text-xs text-muted leading-tight">
+                      <span className="text-sm text-muted leading-tight">
                         {formatShortDate(item.date)}
                       </span>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -229,7 +229,7 @@ export const FinancePage: React.FC = () => {
                           {item.label}
                         </span>
                         {isVisit ? (
-                          <span className="inline-flex items-center text-[11px] font-semibold bg-primary-soft text-primary-ink rounded-full px-2 py-0.5 leading-none">
+                          <span className="inline-flex items-center text-sm font-semibold bg-primary-soft text-primary-ink rounded-full px-2 py-0.5 leading-none">
                             Визит
                           </span>
                         ) : null}
@@ -254,7 +254,7 @@ export const FinancePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAllEntries((prev) => !prev)}
-            className="w-full py-2.5 text-xs font-semibold text-primary hover:text-primary-ink transition-colors cursor-pointer min-h-[44px] flex items-center justify-center rounded-btn"
+            className="w-full py-2.5 text-sm font-semibold text-primary-ink hover:text-primary transition-colors cursor-pointer min-h-[44px] flex items-center justify-center rounded-btn"
           >
             {showAllEntries ? 'Свернуть' : `Показать все (${entriesList.length})`}
           </button>
@@ -265,7 +265,7 @@ export const FinancePage: React.FC = () => {
       <div className="flex flex-col gap-3">
         {/* Крупная карточка «Чистая прибыль за месяц» */}
         <Card className="p-4 sm:p-5">
-          <span className="text-xs text-muted font-medium block mb-1">
+          <span className="text-sm font-semibold text-text block mb-1">
             Чистая прибыль за месяц
           </span>
           <span
@@ -281,7 +281,7 @@ export const FinancePage: React.FC = () => {
         <div className="grid grid-cols-2 gap-3">
           {stats?.net_profit_week !== null && stats?.net_profit_week !== undefined ? (
             <Card className="p-3.5 flex flex-col justify-between col-span-2">
-              <span className="text-xs text-muted font-medium">Чистая прибыль за неделю</span>
+              <span className="text-sm font-semibold text-text">Чистая прибыль за неделю</span>
               <span
                 className={`text-xl font-bold font-sans mt-1 ${
                   stats.net_profit_week >= 0 ? 'text-success-ink' : 'text-danger'
@@ -294,14 +294,14 @@ export const FinancePage: React.FC = () => {
           ) : null}
 
           <Card className="p-3.5 flex flex-col justify-between">
-            <span className="text-xs text-muted font-medium">Доходы за месяц</span>
+            <span className="text-sm font-semibold text-text">Доходы за месяц</span>
             <span className="text-xl font-bold font-sans text-text mt-1">
               {formatMoney(stats?.income_total ?? 0)}
             </span>
           </Card>
 
           <Card className="p-3.5 flex flex-col justify-between">
-            <span className="text-xs text-muted font-medium">Расходы за месяц</span>
+            <span className="text-sm font-semibold text-text">Расходы за месяц</span>
             <span className="text-xl font-bold font-sans text-text mt-1">
               {formatMoney(stats?.expenses_total ?? 0)}
             </span>
@@ -312,7 +312,7 @@ export const FinancePage: React.FC = () => {
         <div className="flex flex-col gap-2">
           {/* Средний доход в день */}
           <Card className="p-3.5 flex flex-col">
-            <span className="text-xs text-muted font-medium">Средний доход в день</span>
+            <span className="text-sm font-semibold text-text">Средний доход в день</span>
             <span className="text-base font-bold text-text font-sans mt-0.5">
               {stats?.avg_income_per_day !== null && stats?.avg_income_per_day !== undefined
                 ? formatMoney(stats.avg_income_per_day)
@@ -325,7 +325,7 @@ export const FinancePage: React.FC = () => {
 
           {/* Популярная услуга */}
           <Card className="p-3.5 flex flex-col">
-            <span className="text-xs text-muted font-medium">Популярная услуга</span>
+            <span className="text-sm font-semibold text-text">Популярная услуга</span>
             <span className="text-base font-bold text-text font-sans mt-0.5">
               {stats?.top_service ? (
                 `${stats.top_service.name} · ${pluralRu(stats.top_service.count, 'раз', 'раза', 'раз')} · ${formatMoney(stats.top_service.revenue)}`
@@ -337,7 +337,7 @@ export const FinancePage: React.FC = () => {
 
           {/* Самый прибыльный день */}
           <Card className="p-3.5 flex flex-col">
-            <span className="text-xs text-muted font-medium">Самый прибыльный день</span>
+            <span className="text-sm font-semibold text-text">Самый прибыльный день</span>
             <span className="text-base font-bold text-text font-sans mt-0.5">
               {stats?.best_day ? (
                 `${formatDate(stats.best_day.date, 'd MMMM')} · ${formatMoney(stats.best_day.income)}`
@@ -407,12 +407,12 @@ export const FinancePage: React.FC = () => {
                     <span className="font-heading font-semibold text-base text-text">
                       {formatMonthTitle(m.month)}
                     </span>
-                    <span className="text-xs text-muted">
+                    <span className="text-sm text-muted">
                       Доход: {formatMoney(m.income_total)} · Расход: {formatMoney(m.expenses_total)}
                     </span>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="text-xs text-muted block">Прибыль</span>
+                    <span className="text-sm font-semibold text-text block">Прибыль</span>
                     <span
                       className={`text-sm font-bold ${
                         m.net_profit >= 0 ? 'text-success-ink' : 'text-danger'

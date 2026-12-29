@@ -69,10 +69,10 @@ const STATUSES: { id: AppointmentStatus; label: string; activeClass: string }[] 
 ]
 
 const EDIT_BTN_CLASS =
-  "relative shrink-0 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
+  "relative shrink-0 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
 
 const SECONDARY_ACTION_BTN_CLASS =
-  "relative shrink-0 inline-flex items-center justify-center text-xs font-semibold text-muted bg-surface border border-border hover:text-text hover:bg-bg hover:border-primary/30 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
+  "relative shrink-0 inline-flex items-center justify-center text-sm font-semibold text-muted bg-surface border border-border hover:text-text hover:bg-bg hover:border-primary/30 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
 
 function isLocalDateTimeInFuture(dateStr: string, timeStr: string, timezone: string): boolean {
   if (!dateStr || !timeStr) return false
@@ -471,7 +471,7 @@ const AppointmentDetailInner: React.FC<{
                   href={telegramHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-accent/50 bg-accent/15 text-text text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-accent/25 transition-colors"
+                  className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-accent/50 bg-accent/15 text-text text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-accent/25 transition-colors"
                 >
                   <Send className="w-4 h-4 shrink-0" />
                   <span>Telegram</span>
@@ -484,7 +484,7 @@ const AppointmentDetailInner: React.FC<{
                     href={`https://wa.me/${phoneDigits}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-success/30 bg-success-soft text-success-ink text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-success/20 transition-colors"
+                    className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-success/30 bg-success-soft text-success-ink text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-success/20 transition-colors"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>WhatsApp</span>
@@ -492,7 +492,7 @@ const AppointmentDetailInner: React.FC<{
 
                   <a
                     href={`tel:+${phoneDigits}`}
-                    className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-primary/30 bg-primary-soft text-primary-ink text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-primary-soft/70 transition-colors"
+                    className="flex-1 min-w-[100px] min-h-[44px] h-11 px-3 rounded-btn border border-primary/30 bg-primary-soft text-primary-ink text-sm font-semibold flex items-center justify-center gap-1.5 hover:bg-primary-soft/70 transition-colors"
                   >
                     <Phone className="w-4 h-4 shrink-0" />
                     <span>Позвонить</span>
@@ -504,7 +504,7 @@ const AppointmentDetailInner: React.FC<{
 
           {/* Статус: сетка 2×2 для читаемых кнопок на узких экранах */}
           <div className="space-y-1.5">
-            <label className="text-xs text-muted font-medium">Статус записи</label>
+            <label className="text-sm font-semibold text-text">Статус записи</label>
             <div className="grid grid-cols-2 gap-2">
               {STATUSES.map((st) => {
                 const isActive = appointment.status === st.id
@@ -540,13 +540,13 @@ const AppointmentDetailInner: React.FC<{
                   </p>
                   <div className="p-3 bg-primary-soft/50 border border-primary/20 rounded-btn space-y-2 text-sm">
                     <div>
-                      <span className="text-xs text-muted block">Было</span>
+                      <span className="text-sm font-semibold text-text block">Было</span>
                       <span className="font-semibold text-text">
                         {formatDate(origDate, 'd MMMM yyyy')}, {origTime}–{origEndTime}
                       </span>
                     </div>
                     <div>
-                      <span className="text-xs text-muted block">Стало</span>
+                      <span className="text-sm font-semibold text-text block">Стало</span>
                       <span className="font-bold text-primary-ink">
                         {formatDate(editDate, 'd MMMM yyyy')}, {formatTime(editTime)}–{formatTime(editRescheduleEndTime)}
                       </span>
@@ -580,7 +580,7 @@ const AppointmentDetailInner: React.FC<{
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <label className="text-xs text-muted font-medium block">Дата и время</label>
+                  <label className="text-sm font-semibold text-text block">Дата и время</label>
                   <div className="flex gap-2">
                     <input
                       type="date"
@@ -609,12 +609,12 @@ const AppointmentDetailInner: React.FC<{
                     />
                   </div>
                   {editErrors.date || editErrors.time ? (
-                    <p className="text-xs text-danger font-medium">
+                    <p className="text-sm text-danger font-medium">
                       {editErrors.date || editErrors.time}
                     </p>
                   ) : null}
                   {editRescheduleEndTime && currentDurationMinutes > 0 ? (
-                    <p className="text-xs text-muted">
+                    <p className="text-sm text-muted">
                       Окончание:{' '}
                       <span className="font-semibold text-text">
                         {formatTime(editRescheduleEndTime)}
@@ -648,7 +648,7 @@ const AppointmentDetailInner: React.FC<{
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-muted font-medium mb-1">Дата и время</p>
+                  <p className="text-sm font-semibold text-text mb-1">Дата и время</p>
                   <p className="text-base font-bold text-text leading-snug">
                     {formatDate(origDate, 'd MMMM yyyy')}, {origTime}–{origEndTime}
                   </p>
@@ -676,11 +676,11 @@ const AppointmentDetailInner: React.FC<{
                   </p>
                   <div className="p-3 bg-primary-soft/50 border border-primary/20 rounded-btn space-y-2.5 text-sm">
                     <div className="space-y-0.5">
-                      <span className="text-xs text-muted block">Было</span>
+                      <span className="text-sm font-semibold text-text block">Было</span>
                       <p className="font-semibold text-text leading-snug">
                         {origServicesSummary}
                       </p>
-                      <p className="text-xs text-muted">
+                      <p className="text-sm text-muted">
                         По прайсу: {formatMoney(appointment.list_price)}
                         {durationChanged
                           ? ` · ${origTime}–${origEndTime} (${formatDuration(currentDurationMinutes)})`
@@ -688,11 +688,11 @@ const AppointmentDetailInner: React.FC<{
                       </p>
                     </div>
                     <div className="space-y-0.5 pt-2 border-t border-primary/15">
-                      <span className="text-xs text-muted block">Стало</span>
+                      <span className="text-sm font-semibold text-text block">Стало</span>
                       <p className="font-bold text-primary-ink leading-snug">
                         {editServicesSummary}
                       </p>
-                      <p className="text-xs text-text">
+                      <p className="text-sm text-text">
                         По прайсу: <span className="font-semibold">{formatMoney(editServicesPrice)}</span>
                         {durationChanged && editServicesEndTime
                           ? ` · ${origTime}–${formatTime(editServicesEndTime)} (${formatDuration(editServicesDuration)})`
@@ -738,7 +738,7 @@ const AppointmentDetailInner: React.FC<{
                   />
 
                   {editServicesEndTime && editServicesDuration > 0 ? (
-                    <p className="text-xs text-muted">
+                    <p className="text-sm text-muted">
                       Окончание:{' '}
                       <span className="font-semibold text-text">
                         {formatTime(editServicesEndTime)}
@@ -779,7 +779,7 @@ const AppointmentDetailInner: React.FC<{
             ) : (
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <p className="text-xs text-muted font-medium">Услуги</p>
+                  <p className="text-sm font-semibold text-text">Услуги</p>
                   <button
                     type="button"
                     onClick={() => openSection('services')}
@@ -800,7 +800,7 @@ const AppointmentDetailInner: React.FC<{
                         <p className="font-semibold text-text">
                           {svc.count > 1 ? `${svc.name_snapshot} × ${svc.count}` : svc.name_snapshot}
                         </p>
-                        <p className="text-xs text-muted">
+                        <p className="text-sm text-muted">
                           {formatDuration(svc.total_duration)}
                           {svc.count > 1 ? ` · ${formatMoney(svc.unit_price)} × ${svc.count}` : ''}
                         </p>
@@ -826,7 +826,7 @@ const AppointmentDetailInner: React.FC<{
                   <Button
                     type="button"
                     variant="primary"
-                    className="flex-1 min-h-[44px] text-xs"
+                    className="flex-1 min-h-[44px] text-sm"
                     onClick={handleSavePrice}
                     loading={updateAppointment.isPending}
                   >
@@ -835,7 +835,7 @@ const AppointmentDetailInner: React.FC<{
                   <Button
                     type="button"
                     variant="secondary"
-                    className="flex-1 min-h-[44px] text-xs"
+                    className="flex-1 min-h-[44px] text-sm"
                     onClick={closeSection}
                     disabled={updateAppointment.isPending}
                   >
@@ -846,13 +846,13 @@ const AppointmentDetailInner: React.FC<{
             ) : (
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="text-xs text-muted font-medium block">Итого к оплате</span>
+                  <span className="text-sm font-semibold text-text block">Итого к оплате</span>
                   {appointment.price_overridden || appointment.final_price !== appointment.list_price ? (
-                    <span className="text-xs text-muted line-through block">
+                    <span className="text-sm text-muted line-through block">
                       По прайсу: {formatMoney(appointment.list_price)}
                     </span>
                   ) : (
-                    <span className="text-xs text-muted block">
+                    <span className="text-sm text-muted block">
                       По прайсу: {formatMoney(appointment.list_price)}
                     </span>
                   )}
@@ -886,14 +886,14 @@ const AppointmentDetailInner: React.FC<{
             {/* Подтверждение сброса цены */}
             {confirmResetPrice ? (
               <div className="p-3 bg-primary-soft/50 border border-primary/20 rounded-btn space-y-2.5">
-                <p className="text-xs text-text font-medium">
+                <p className="text-sm text-text font-medium">
                   Сбросить цену к цене по прайсу ({formatMoney(appointment.list_price)})?
                 </p>
                 <div className="flex gap-2">
                   <Button
                     type="button"
                     variant="primary"
-                    className="flex-1 text-xs h-11 min-h-[44px]"
+                    className="flex-1 text-sm h-11 min-h-[44px]"
                     onClick={handleResetPrice}
                     loading={updateAppointment.isPending}
                   >
@@ -902,7 +902,7 @@ const AppointmentDetailInner: React.FC<{
                   <Button
                     type="button"
                     variant="secondary"
-                    className="flex-1 text-xs h-11 min-h-[44px]"
+                    className="flex-1 text-sm h-11 min-h-[44px]"
                     onClick={() => setConfirmResetPrice(false)}
                   >
                     Отмена
@@ -916,14 +916,14 @@ const AppointmentDetailInner: React.FC<{
           {editingSection === 'note' ? (
             <div className="p-3 bg-bg rounded-btn border border-border space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="edit-apt-note" className="text-xs text-muted font-medium">
+                <label htmlFor="edit-apt-note" className="text-sm font-semibold text-text">
                   Заметка к записи
                 </label>
                 {editNote.length > 0 ? (
                   <button
                     type="button"
                     onClick={() => setEditNote('')}
-                    className="text-xs font-semibold text-muted hover:text-text px-2 py-1 rounded-btn hover:bg-border/40 transition-colors cursor-pointer min-h-[44px]"
+                    className="text-sm font-semibold text-muted hover:text-text px-2 py-1 rounded-btn hover:bg-border/40 transition-colors cursor-pointer min-h-[44px]"
                   >
                     Очистить
                   </button>
@@ -963,7 +963,7 @@ const AppointmentDetailInner: React.FC<{
           ) : appointment.note ? (
             <div className="p-3 bg-bg rounded-btn border border-border text-sm text-text">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <p className="text-xs font-medium text-muted">Заметка</p>
+                <p className="text-sm font-semibold text-text">Заметка</p>
                 <button
                   type="button"
                   onClick={() => openSection('note')}
@@ -990,14 +990,14 @@ const AppointmentDetailInner: React.FC<{
           {/* Удаление записи */}
           {confirmDelete ? (
             <div className="p-3.5 bg-danger/10 border border-danger/30 rounded-btn space-y-2.5">
-              <p className="text-xs text-danger font-semibold">
+              <p className="text-sm text-danger font-semibold">
                 Запись будет убрана из календаря и статистики.
               </p>
               <div className="flex gap-2">
                 <Button
                   type="button"
                   variant="danger"
-                  className="flex-1 text-xs h-11 min-h-[44px]"
+                  className="flex-1 text-sm h-11 min-h-[44px]"
                   onClick={handleDelete}
                   loading={deleteAppointment.isPending}
                 >
@@ -1006,7 +1006,7 @@ const AppointmentDetailInner: React.FC<{
                 <Button
                   type="button"
                   variant="secondary"
-                  className="flex-1 text-xs h-11 min-h-[44px]"
+                  className="flex-1 text-sm h-11 min-h-[44px]"
                   onClick={() => setConfirmDelete(false)}
                 >
                   Отмена
@@ -1026,7 +1026,7 @@ const AppointmentDetailInner: React.FC<{
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="w-full py-2.5 text-xs font-semibold text-danger hover:text-danger/80 transition-colors cursor-pointer min-h-[44px] flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 text-sm font-semibold text-danger hover:text-danger/80 transition-colors cursor-pointer min-h-[44px] flex items-center justify-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Удалить запись</span>

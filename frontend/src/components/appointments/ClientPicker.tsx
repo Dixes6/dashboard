@@ -215,7 +215,7 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
   if (value?.mode === 'existing') {
     return (
       <div className="space-y-1.5">
-        <span className="text-sm font-medium text-text block">Клиент</span>
+        <span className="text-sm font-semibold text-text block">Клиент</span>
         <div className="flex items-center gap-2 p-3 bg-primary-soft rounded-btn border border-primary/30">
           <div className="flex-1 min-w-0">
             <span className="text-sm font-bold text-text block truncate">{value.name}</span>
@@ -339,7 +339,7 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
 
   return (
     <div className="space-y-1.5" ref={containerRef}>
-      <label htmlFor="client-search" className="text-sm font-medium text-text block">
+      <label htmlFor="client-search" className="text-sm font-semibold text-text block">
         Клиент
       </label>
       <input

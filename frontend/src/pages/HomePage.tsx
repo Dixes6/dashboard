@@ -406,7 +406,7 @@ export const HomePage: React.FC = () => {
             className="w-full text-left bg-primary-soft rounded-card p-[14px_16px] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer flex items-center justify-between gap-3 shadow-soft"
           >
             <div className="flex-1 min-w-0 flex flex-col">
-              <span className="text-xs font-semibold text-primary-ink leading-normal truncate">
+              <span className="text-sm font-semibold text-primary-ink leading-normal truncate">
                 {formatNextAppointmentHeader(next.local_date, next.local_start_time, timezone)}
               </span>
               <span className="text-[18px] font-extrabold text-text font-sans leading-tight mt-0.5 truncate">
@@ -424,7 +424,7 @@ export const HomePage: React.FC = () => {
           </button>
         ) : (
           <div className="w-full bg-primary-soft rounded-card p-[14px_16px]">
-            <span className="text-xs font-semibold text-primary-ink">
+            <span className="text-sm font-semibold text-primary-ink">
               Ближайших записей нет
             </span>
           </div>
@@ -457,11 +457,11 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Нижняя строка шапки: Рабочее время и кнопка «Изменить» */}
-            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+            <div className="flex items-center justify-between gap-2 text-sm text-muted">
               <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
                 {workWindows.length > 0 ? (
                   <>
-                    <span>Рабочее время:</span>
+                    <span className="font-semibold text-text">Рабочее время:</span>
                     {workWindows.map((w, idx) => (
                       <span key={w.id} className="whitespace-nowrap">
                         {formatTime(w.start_time)}–{formatTime(w.end_time)}
@@ -470,14 +470,14 @@ export const HomePage: React.FC = () => {
                     ))}
                   </>
                 ) : (
-                  <span>Рабочее время не задано</span>
+                  <span className="font-semibold text-text">Рабочее время не задано</span>
                 )}
               </div>
 
               <button
                 type="button"
                 onClick={handleOpenWorkWindowsSheet}
-                className="relative shrink-0 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
+                className="relative shrink-0 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
                 aria-label="Изменить рабочее время"
               >
                 <Pencil className="w-3.5 h-3.5" />
@@ -486,7 +486,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             {hasExpectedIncome ? (
-              <span className="text-xs text-muted leading-tight">
+              <span className="text-sm text-muted leading-tight">
                 Ожидается: {formatMoney(day.expected_income)}
               </span>
             ) : null}
@@ -503,7 +503,7 @@ export const HomePage: React.FC = () => {
                   const label = statusLabels[apt.status]
 
                   let statusChipClasses =
-                    'inline-flex items-center text-xs font-semibold rounded-[8px] py-[3px] px-2 leading-none'
+                    'inline-flex items-center text-sm font-semibold rounded-[8px] py-[3px] px-2 leading-none'
                   if (apt.status === 'scheduled') {
                     statusChipClasses += ' bg-primary-soft text-primary-ink'
                   } else if (apt.status === 'completed') {
@@ -526,7 +526,7 @@ export const HomePage: React.FC = () => {
                           <span className="text-base font-extrabold text-text font-sans leading-tight mt-0.5 truncate">
                             {apt.client.name}
                           </span>
-                          <span className="text-[13px] text-muted leading-tight mt-0.5 truncate">
+                          <span className="text-sm text-muted leading-tight mt-0.5 truncate">
                             {formatGroupedServices(apt.services, ', ')}
                           </span>
                         </div>
@@ -534,7 +534,7 @@ export const HomePage: React.FC = () => {
                         <div className="flex flex-col items-end gap-1.5 shrink-0 min-w-fit">
                           <div className="flex items-baseline justify-end gap-1.5">
                             {apt.price_overridden && (
-                              <span className="text-[13px] text-muted line-through font-normal">
+                              <span className="text-sm text-muted line-through font-normal">
                                 {formatMoney(apt.list_price)}
                               </span>
                             )}
@@ -603,13 +603,13 @@ export const HomePage: React.FC = () => {
 
               <div className="p-3 bg-primary-soft/50 border border-primary/20 rounded-btn space-y-2 text-sm">
                 <div>
-                  <span className="text-xs text-muted block">Было</span>
+                  <span className="text-sm font-semibold text-text block">Было</span>
                   <span className="font-semibold text-text break-words">
                     {formatWorkWindowsSummary(initialEditableWindows)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-xs text-muted block">Стало</span>
+                  <span className="text-sm font-semibold text-text block">Стало</span>
                   <span className="font-bold text-primary-ink break-words">
                     {formatWorkWindowsSummary(dayWindows)}
                   </span>
@@ -618,7 +618,7 @@ export const HomePage: React.FC = () => {
 
               {affectedScheduledAppointments.length > 0 ? (
                 <div className="p-3 bg-danger/10 border border-danger/30 rounded-btn space-y-2">
-                  <p className="text-xs text-danger font-semibold leading-snug">
+                  <p className="text-sm text-danger font-semibold leading-snug">
                     Эти запланированные записи окажутся вне нового рабочего времени, но останутся в календаре:
                   </p>
                   <ul className="space-y-1 text-sm text-text">
@@ -636,7 +636,7 @@ export const HomePage: React.FC = () => {
               ) : null}
 
               {workWindowsError ? (
-                <p className="text-xs text-danger font-medium">{workWindowsError}</p>
+                <p className="text-sm text-danger font-medium">{workWindowsError}</p>
               ) : null}
 
               <div className="flex gap-2">
@@ -683,12 +683,12 @@ export const HomePage: React.FC = () => {
               />
 
               {workWindowsError ? (
-                <p className="text-xs text-danger font-medium">{workWindowsError}</p>
+                <p className="text-sm text-danger font-medium">{workWindowsError}</p>
               ) : null}
 
               {confirmDayOff ? (
                 <div className="p-3 bg-danger/10 border border-danger/30 rounded-btn space-y-2.5">
-                  <p className="text-xs text-danger font-semibold">
+                  <p className="text-sm text-danger font-semibold">
                     {appointments.length > 0
                       ? `На этот день уже есть записи (${appointments.length}), они останутся. Удалить все рабочие окна дня?`
                       : 'Удалить все рабочие окна этого дня?'}
@@ -697,7 +697,7 @@ export const HomePage: React.FC = () => {
                     <Button
                       type="button"
                       variant="danger"
-                      className="flex-1 text-xs min-h-[44px]"
+                      className="flex-1 text-sm min-h-[44px]"
                       onClick={handleMakeDayOff}
                       loading={isSavingDayWindows}
                     >
@@ -706,7 +706,7 @@ export const HomePage: React.FC = () => {
                     <Button
                       type="button"
                       variant="secondary"
-                      className="flex-1 text-xs min-h-[44px]"
+                      className="flex-1 text-sm min-h-[44px]"
                       onClick={() => setConfirmDayOff(false)}
                       disabled={isSavingDayWindows}
                     >
@@ -749,7 +749,7 @@ export const HomePage: React.FC = () => {
         <form onSubmit={handleBulkSubmit} className="space-y-4 text-text font-sans">
           {/* Семь кнопок-переключателей Пн–Вс */}
           <div>
-            <p className="text-xs text-muted font-medium mb-2">Дни недели</p>
+            <p className="text-sm font-semibold text-text mb-2">Дни недели</p>
             <div className="flex gap-1">
               {WEEKDAYS.map((wd) => {
                 const isSelected = bulkWeekdays.includes(wd.id)
@@ -758,7 +758,7 @@ export const HomePage: React.FC = () => {
                     key={wd.id}
                     type="button"
                     onClick={() => toggleBulkWeekday(wd.id)}
-                    className={`flex-1 h-10 min-h-[40px] rounded-btn font-semibold text-xs transition-colors cursor-pointer select-none ${
+                    className={`flex-1 h-10 min-h-[40px] rounded-btn font-semibold text-sm transition-colors cursor-pointer select-none ${
                       isSelected
                         ? 'bg-primary text-surface shadow-soft'
                         : 'bg-bg text-muted border border-border hover:border-primary/50'
@@ -773,7 +773,7 @@ export const HomePage: React.FC = () => {
 
           {/* Рабочие часы */}
           <div>
-            <p className="text-xs text-muted font-medium mb-2">Рабочие часы</p>
+            <p className="text-sm font-semibold text-text mb-2">Рабочие часы</p>
             <WorkWindowsEditor
               windows={bulkWindows}
               onChange={(newWindows) => {
@@ -807,7 +807,7 @@ export const HomePage: React.FC = () => {
             </span>
           </div>
 
-          {bulkError && <p className="text-xs text-danger font-medium">{bulkError}</p>}
+          {bulkError && <p className="text-sm text-danger font-medium">{bulkError}</p>}
 
           <Button
             type="submit"

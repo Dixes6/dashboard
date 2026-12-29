@@ -73,17 +73,17 @@ export const Calendar: React.FC<CalendarProps> = ({
           <button
             type="button"
             onClick={onFillMonthClick}
-            className="text-xs font-semibold text-primary-ink bg-primary-soft hover:bg-primary-soft/80 px-2.5 py-1.5 rounded-btn transition-colors cursor-pointer min-h-[36px] flex items-center gap-1 shrink-0"
+            className="text-sm font-semibold text-primary-ink bg-primary-soft hover:bg-primary-soft/80 px-3 py-1.5 rounded-btn transition-colors cursor-pointer min-h-[36px] flex items-center gap-1 shrink-0"
           >
             Заполнить месяц
           </button>
         )}
       </div>
 
-      {/* Названия дней недели: цвет --muted, 12px */}
+      {/* Названия дней недели: цвет --muted, 14px */}
       <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] text-center">
         {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((dayName) => (
-          <div key={dayName} className="text-[12px] leading-normal text-muted font-normal select-none">
+          <div key={dayName} className="text-sm leading-normal text-muted font-medium select-none">
             {dayName}
           </div>
         ))}

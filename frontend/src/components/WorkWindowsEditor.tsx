@@ -53,7 +53,7 @@ export const WorkWindowsEditor: React.FC<WorkWindowsEditorProps> = ({
                 onChange={(e) => handleChange(idx, 'start_time', e.target.value)}
                 className="flex-1 h-11 px-3 rounded-btn border border-border bg-surface text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
-              <span className="text-xs text-muted font-medium select-none">до</span>
+              <span className="text-sm text-muted font-medium select-none">до</span>
               <input
                 type="time"
                 step={slotStepSeconds}

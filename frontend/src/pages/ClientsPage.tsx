@@ -260,7 +260,7 @@ export const ClientsPage: React.FC = () => {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-2xl font-heading font-semibold text-text">Клиенты</h2>
-          <span className="text-xs text-muted font-medium">
+          <span className="text-sm text-muted font-medium">
             Клиентов всего: {totalClientsCount}
           </span>
         </div>
@@ -361,7 +361,7 @@ export const ClientsPage: React.FC = () => {
               >
                 {/* Left: Client info */}
                 <div className="flex-1 min-w-0 pr-1">
-                  <h3 className="text-base font-semibold text-text truncate">
+                  <h3 className="text-base font-sans font-bold text-text truncate">
                     {client.name}
                   </h3>
                   {client.phone ? (
@@ -440,7 +440,7 @@ export const ClientsPage: React.FC = () => {
           )}
 
           {/* Count info summary */}
-          <div className="text-center text-xs text-muted pt-1">
+          <div className="text-center text-sm text-muted pt-1">
             Показано {clients.length} из {totalFilteredCount}
           </div>
         </div>
@@ -560,7 +560,7 @@ export const ClientsPage: React.FC = () => {
           {generalError ? (
             <div
               role="alert"
-              className="text-xs text-danger font-medium p-2.5 rounded-btn bg-danger/10 border border-danger/20 text-center"
+              className="text-sm text-danger font-medium p-2.5 rounded-btn bg-danger/10 border border-danger/20 text-center"
             >
               {generalError}
             </div>
@@ -590,7 +590,7 @@ export const ClientsPage: React.FC = () => {
                   </Button>
                 ) : (
                   <div className="p-3 rounded-btn border border-danger/30 bg-danger/5 flex flex-col gap-2.5 animate-in fade-in duration-150">
-                    <p className="text-xs text-text text-center font-medium">
+                    <p className="text-sm text-text text-center font-medium">
                       Удалить клиента «{editingClient.name}»?
                     </p>
                     <div className="flex items-center gap-2">

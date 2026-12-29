@@ -56,10 +56,10 @@ export const PriceField: React.FC<PriceFieldProps> = ({ listPrice, value, onChan
   return (
     <div className="space-y-1.5 font-sans">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor="final-price" className="text-xs text-muted font-medium">
+        <label htmlFor="final-price" className="text-sm font-semibold text-text">
           Итого, ₽
         </label>
-        <span className={`text-xs ${isOverridden ? 'line-through text-muted' : 'text-muted'}`}>
+        <span className={`text-sm ${isOverridden ? 'line-through text-muted' : 'text-muted'}`}>
           По прайсу: {formatMoney(listPrice)}
         </span>
       </div>

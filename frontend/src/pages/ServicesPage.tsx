@@ -299,13 +299,13 @@ export const ServicesPage: React.FC = () => {
               >
                 {/* Left: Info */}
                 <div className="flex-1 min-w-0 pr-2">
-                  <h3 className="text-base font-semibold text-text truncate">
+                  <h3 className="text-base font-sans font-bold text-text truncate">
                     {service.name}
                   </h3>
-                  <div className="text-xs text-muted mt-0.5 flex items-center gap-1.5 flex-wrap">
+                  <div className="text-sm text-muted mt-0.5 flex items-center gap-1.5 flex-wrap">
                     <span>{formatDuration(service.duration_minutes)}</span>
                     {service.allow_multiple ? (
-                      <span className="px-1.5 py-0.5 rounded bg-primary-soft text-primary-ink font-medium">
+                      <span className="px-2 py-0.5 rounded bg-primary-soft text-primary-ink font-semibold">
                         по шт.
                       </span>
                     ) : null}
@@ -372,12 +372,12 @@ export const ServicesPage: React.FC = () => {
       {/* Archived services list */}
       {showArchived && (
         <div className="flex flex-col gap-2.5 mt-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+          <h3 className="text-sm font-sans font-semibold uppercase tracking-wider text-text">
             Архив ({archivedServices.length})
           </h3>
 
           {archivedServices.length === 0 ? (
-            <p className="text-xs text-muted py-2">В архиве пока нет услуг</p>
+            <p className="text-sm text-muted py-2">В архиве пока нет услуг</p>
           ) : (
             <div className="flex flex-col gap-2" role="list" aria-label="Архивные услуги">
               {archivedServices.map((service) => (
@@ -388,10 +388,10 @@ export const ServicesPage: React.FC = () => {
                   className="p-3.5 rounded-card border border-border/80 bg-surface/50 text-muted cursor-pointer hover:border-border transition-colors flex items-center justify-between gap-3 select-none"
                 >
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-sm font-medium text-muted line-through truncate">
+                    <h4 className="text-sm font-sans font-medium text-muted line-through truncate">
                       {service.name}
                     </h4>
-                    <span className="text-xs text-muted/70">
+                    <span className="text-sm text-muted">
                       {formatDuration(service.duration_minutes)}
                     </span>
                   </div>
@@ -400,7 +400,7 @@ export const ServicesPage: React.FC = () => {
                     <div className="text-sm font-medium text-muted whitespace-nowrap">
                       {formatMoney(service.price)}
                     </div>
-                    <span className="text-[11px] text-accent font-medium">В архиве</span>
+                    <span className="text-xs text-accent font-medium">В архиве</span>
                   </div>
                 </div>
               ))}
@@ -484,10 +484,10 @@ export const ServicesPage: React.FC = () => {
                       setDuration(mins)
                       if (durationError) setDurationError(null)
                     }}
-                    className={`min-h-[44px] px-3 py-1.5 rounded-btn text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`min-h-[44px] px-3 py-1.5 rounded-btn text-sm font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       isSelected
                         ? 'bg-primary text-surface shadow-soft'
-                        : 'bg-primary-soft text-primary hover:bg-border/60'
+                        : 'bg-primary-soft text-primary-ink hover:bg-border/60'
                     }`}
                   >
                     {mins} мин
@@ -529,7 +529,7 @@ export const ServicesPage: React.FC = () => {
           {generalError ? (
             <div
               role="alert"
-              className="text-xs text-danger font-medium p-2.5 rounded-btn bg-danger/10 border border-danger/20 text-center"
+              className="text-sm text-danger font-medium p-2.5 rounded-btn bg-danger/10 border border-danger/20 text-center"
             >
               {generalError}
             </div>
@@ -560,7 +560,7 @@ export const ServicesPage: React.FC = () => {
                   </Button>
                 ) : (
                   <div className="p-3 rounded-btn border border-danger/30 bg-danger/5 flex flex-col gap-2.5 animate-in fade-in duration-150">
-                    <p className="text-xs text-text text-center font-medium">
+                    <p className="text-sm text-text text-center font-medium">
                       Убрать услугу «{editingService.name}» в архив?
                     </p>
                     <div className="flex items-center gap-2">

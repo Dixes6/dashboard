@@ -30,7 +30,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           {...props}
         />
         {error ? (
-          <span id={errorId} className="text-xs text-danger font-medium mt-0.5">
+          <span id={errorId} className="text-sm text-danger font-medium mt-0.5">
             {error}
           </span>
         ) : null}

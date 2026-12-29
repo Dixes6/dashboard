@@ -204,14 +204,14 @@ const EntrySheetInner: React.FC<{
 
       {confirmDelete ? (
         <div className="p-3.5 bg-danger/10 border border-danger/30 rounded-btn space-y-2.5">
-          <p className="text-xs text-danger font-semibold">
+          <p className="text-sm text-danger font-semibold">
             Запись будет убрана из учёта.
           </p>
           <div className="flex gap-2">
             <Button
               type="button"
               variant="danger"
-              className="flex-1 text-xs h-11 min-h-[44px]"
+              className="flex-1 text-sm h-11 min-h-[44px]"
               onClick={handleDelete}
               loading={isPending}
             >
@@ -220,7 +220,7 @@ const EntrySheetInner: React.FC<{
             <Button
               type="button"
               variant="secondary"
-              className="flex-1 text-xs h-11 min-h-[44px]"
+              className="flex-1 text-sm h-11 min-h-[44px]"
               onClick={() => setConfirmDelete(false)}
             >
               Отмена
@@ -242,7 +242,7 @@ const EntrySheetInner: React.FC<{
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="w-full py-2.5 text-xs font-semibold text-danger hover:text-danger/80 transition-colors cursor-pointer min-h-[44px] flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 text-sm font-semibold text-danger hover:text-danger/80 transition-colors cursor-pointer min-h-[44px] flex items-center justify-center gap-1.5"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Удалить</span>
