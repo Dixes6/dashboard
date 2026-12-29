@@ -8,6 +8,7 @@ from app.core.database import get_db
 from app.schemas.work_window import (
     WorkWindowBulkCreate,
     WorkWindowCreate,
+    WorkWindowDayReplace,
     WorkWindowResponse,
     WorkWindowUpdate,
 )
@@ -16,6 +17,7 @@ from app.services.work_windows import (
     create_work_window,
     delete_work_window,
     list_work_windows,
+    replace_day_work_windows,
     update_work_window,
 )
 
@@ -55,6 +57,18 @@ async def bulk_create_work_windows_endpoint(
         return await bulk_create_work_windows(db, payload)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+
+
+@router.put("/day/{target_date}", response_model=list[WorkWindowResponse])
+async def replace_day_work_windows_endpoint(
+    target_date: date,
+    payload: WorkWindowDayReplace,
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        return await replace_day_work_windows(db, target_date, payload)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
 
 
 @router.patch("/{window_id}", response_model=WorkWindowResponse)

@@ -7,6 +7,7 @@ export type WorkWindowCreate = components['schemas']['WorkWindowCreate']
 export type WorkWindowBulkCreate = components['schemas']['WorkWindowBulkCreate']
 export type WorkWindowUpdate = components['schemas']['WorkWindowUpdate']
 export type WorkWindowTimeSlot = components['schemas']['WorkWindowTimeSlot']
+export type WorkWindowDayReplace = components['schemas']['WorkWindowDayReplace']
 
 export function useWorkWindows(dateFrom?: string, dateTo?: string) {
   const query = new URLSearchParams()
@@ -61,6 +62,23 @@ export function useDeleteWindow() {
     mutationFn: (id: number) =>
       apiClient<void>(`/api/work-windows/${id}`, {
         method: 'DELETE',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['day'] })
+      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      queryClient.invalidateQueries({ queryKey: ['work-windows'] })
+    },
+  })
+}
+
+export function useReplaceDayWindows() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ date, windows }: { date: string; windows: WorkWindowTimeSlot[] }) =>
+      apiClient<WorkWindowResponse[]>(`/api/work-windows/day/${date}`, {
+        method: 'PUT',
+        body: { windows } satisfies WorkWindowDayReplace,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['day'] })

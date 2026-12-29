@@ -208,3 +208,119 @@ def test_ww_delete_not_found(client: TestClient, test_user):
     _login(client, test_user)
     res = client.delete("/api/work-windows/9999")
     assert res.status_code == 404
+
+
+def test_ww_replace_day_unauthorized(client: TestClient):
+    client.cookies.clear()
+    res = client.put("/api/work-windows/day/2024-06-15", json={"windows": []})
+    assert res.status_code == 401
+
+
+def test_ww_replace_day_atomic_shift_windows(client: TestClient, test_user):
+    """Shifting windows into the old second window range succeeds atomically."""
+    _login(client, test_user)
+
+    client.post(
+        "/api/work-windows",
+        json={"date": "2024-06-15", "start_time": "10:30:00", "end_time": "13:30:00"},
+    )
+    client.post(
+        "/api/work-windows",
+        json={"date": "2024-06-15", "start_time": "14:30:00", "end_time": "19:00:00"},
+    )
+    # Other date must remain untouched
+    client.post(
+        "/api/work-windows",
+        json={"date": "2024-06-16", "start_time": "09:00:00", "end_time": "17:00:00"},
+    )
+
+    res = client.put(
+        "/api/work-windows/day/2024-06-15",
+        json={
+            "windows": [
+                {"start_time": "16:30:00", "end_time": "19:00:00"},
+                {"start_time": "10:30:00", "end_time": "15:30:00"},
+            ]
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert [(w["start_time"], w["end_time"]) for w in data] == [
+        ("10:30:00", "15:30:00"),
+        ("16:30:00", "19:00:00"),
+    ]
+    assert all(w["date"] == "2024-06-15" for w in data)
+
+    other_day = client.get("/api/work-windows?date_from=2024-06-16&date_to=2024-06-16").json()
+    assert [(w["start_time"], w["end_time"]) for w in other_day] == [("09:00:00", "17:00:00")]
+
+
+def test_ww_replace_day_empty_clears_only_target_date(client: TestClient, test_user):
+    _login(client, test_user)
+
+    client.post(
+        "/api/work-windows",
+        json={"date": "2024-06-15", "start_time": "10:00:00", "end_time": "18:00:00"},
+    )
+    client.post(
+        "/api/work-windows",
+        json={"date": "2024-06-16", "start_time": "10:00:00", "end_time": "18:00:00"},
+    )
+
+    res = client.put("/api/work-windows/day/2024-06-15", json={"windows": []})
+    assert res.status_code == 200
+    assert res.json() == []
+
+    day15 = client.get("/api/work-windows?date_from=2024-06-15&date_to=2024-06-15").json()
+    day16 = client.get("/api/work-windows?date_from=2024-06-16&date_to=2024-06-16").json()
+    assert day15 == []
+    assert len(day16) == 1
+
+
+def test_ww_replace_day_rejects_overlap_and_preserves_existing(client: TestClient, test_user):
+    _login(client, test_user)
+
+    client.post(
+        "/api/work-windows",
+        json={"date": "2024-06-15", "start_time": "10:30:00", "end_time": "13:30:00"},
+    )
+    client.post(
+        "/api/work-windows",
+        json={"date": "2024-06-15", "start_time": "14:30:00", "end_time": "19:00:00"},
+    )
+
+    res = client.put(
+        "/api/work-windows/day/2024-06-15",
+        json={
+            "windows": [
+                {"start_time": "10:30:00", "end_time": "15:30:00"},
+                {"start_time": "14:30:00", "end_time": "19:00:00"},
+            ]
+        },
+    )
+    assert res.status_code == 422
+
+    current = client.get("/api/work-windows?date_from=2024-06-15&date_to=2024-06-15").json()
+    assert [(w["start_time"], w["end_time"]) for w in current] == [
+        ("10:30:00", "13:30:00"),
+        ("14:30:00", "19:00:00"),
+    ]
+
+
+def test_ww_replace_day_allows_adjacent_windows(client: TestClient, test_user):
+    _login(client, test_user)
+
+    res = client.put(
+        "/api/work-windows/day/2024-06-15",
+        json={
+            "windows": [
+                {"start_time": "13:00:00", "end_time": "18:00:00"},
+                {"start_time": "09:00:00", "end_time": "13:00:00"},
+            ]
+        },
+    )
+    assert res.status_code == 200
+    assert [(w["start_time"], w["end_time"]) for w in res.json()] == [
+        ("09:00:00", "13:00:00"),
+        ("13:00:00", "18:00:00"),
+    ]

@@ -269,6 +269,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/work-windows/day/{target_date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace Day Work Windows Endpoint */
+        put: operations["replace_day_work_windows_endpoint_api_work_windows_day__target_date__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/work-windows/{window_id}": {
         parameters: {
             query?: never;
@@ -1809,6 +1826,11 @@ export interface components {
              */
             end_time: string;
         };
+        /** WorkWindowDayReplace */
+        WorkWindowDayReplace: {
+            /** Windows */
+            windows: components["schemas"]["WorkWindowTimeSlot"][];
+        };
         /** WorkWindowResponse */
         WorkWindowResponse: {
             /** Id */
@@ -2618,6 +2640,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkWindowResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_day_work_windows_endpoint_api_work_windows_day__target_date__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkWindowDayReplace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

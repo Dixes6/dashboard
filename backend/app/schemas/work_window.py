@@ -46,10 +46,7 @@ class WorkWindowBulkCreate(BaseModel):
         if self.windows is not None:
             if len(self.windows) == 0:
                 raise ValueError("Список windows не может быть пустым")
-            sorted_windows = sorted(self.windows, key=lambda w: w.start_time)
-            for i in range(len(sorted_windows) - 1):
-                if sorted_windows[i].end_time > sorted_windows[i + 1].start_time:
-                    raise ValueError("Рабочие окна не должны пересекаться между собой")
+            _validate_non_overlapping_slots(self.windows)
         elif self.start_time is not None and self.end_time is not None:
             if self.end_time <= self.start_time:
                 raise ValueError("end_time должен быть позже start_time")
@@ -63,6 +60,22 @@ class WorkWindowBulkCreate(BaseModel):
         if self.start_time is not None and self.end_time is not None:
             return [WorkWindowTimeSlot(start_time=self.start_time, end_time=self.end_time)]
         return []
+
+
+def _validate_non_overlapping_slots(slots: list[WorkWindowTimeSlot]) -> None:
+    sorted_windows = sorted(slots, key=lambda w: w.start_time)
+    for i in range(len(sorted_windows) - 1):
+        if sorted_windows[i].end_time > sorted_windows[i + 1].start_time:
+            raise ValueError("Рабочие окна не должны пересекаться между собой")
+
+
+class WorkWindowDayReplace(BaseModel):
+    windows: list[WorkWindowTimeSlot]
+
+    @model_validator(mode="after")
+    def validate_windows(self) -> "WorkWindowDayReplace":
+        _validate_non_overlapping_slots(self.windows)
+        return self
 
 
 class WorkWindowUpdate(BaseModel):

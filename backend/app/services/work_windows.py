@@ -1,11 +1,18 @@
-from datetime import date
+from datetime import date, time
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time_utils import check_work_window_overlap
 from app.models.work_window import WorkWindow
-from app.schemas.work_window import WorkWindowBulkCreate, WorkWindowCreate, WorkWindowUpdate
+from app.schemas.work_window import (
+    WorkWindowBulkCreate,
+    WorkWindowCreate,
+    WorkWindowDayReplace,
+    WorkWindowUpdate,
+)
+
+WORK_WINDOW_LOCK_KEY = 42_424_243
 
 
 async def list_work_windows(
@@ -80,6 +87,36 @@ async def bulk_create_work_windows(
             )
             db.add(window)
             created.append(window)
+
+    await db.commit()
+    for window in created:
+        await db.refresh(window)
+
+    return created
+
+
+async def replace_day_work_windows(
+    db: AsyncSession, target_date: date, data: WorkWindowDayReplace
+) -> list[WorkWindow]:
+    slots = sorted(data.windows, key=lambda w: (w.start_time, w.end_time))
+    checked_pairs: list[tuple[time, time]] = []
+    for slot in slots:
+        if check_work_window_overlap(slot.start_time, slot.end_time, checked_pairs):
+            raise ValueError("Рабочие окна не должны пересекаться между собой")
+        checked_pairs.append((slot.start_time, slot.end_time))
+
+    await db.execute(select(func.pg_advisory_xact_lock(WORK_WINDOW_LOCK_KEY)))
+    await db.execute(delete(WorkWindow).where(WorkWindow.date == target_date))
+
+    created: list[WorkWindow] = []
+    for slot in slots:
+        window = WorkWindow(
+            date=target_date,
+            start_time=slot.start_time,
+            end_time=slot.end_time,
+        )
+        db.add(window)
+        created.append(window)
 
     await db.commit()
     for window in created:

@@ -46,6 +46,7 @@ from app.services.work_windows import (
     delete_work_window,
     get_work_window,
     list_work_windows,
+    replace_day_work_windows,
     update_work_window,
 )
 
@@ -81,6 +82,7 @@ __all__ = [
     "get_work_window",
     "create_work_window",
     "bulk_create_work_windows",
+    "replace_day_work_windows",
     "update_work_window",
     "delete_work_window",
     "NeedsConfirmationError",

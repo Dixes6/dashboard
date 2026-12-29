@@ -19,6 +19,7 @@ from app.schemas.setting import SettingResponse, SettingUpdate
 from app.schemas.work_window import (
     WorkWindowBulkCreate,
     WorkWindowCreate,
+    WorkWindowDayReplace,
     WorkWindowResponse,
     WorkWindowTimeSlot,
     WorkWindowUpdate,
@@ -44,6 +45,7 @@ __all__ = [
     "ExpenseResponse",
     "WorkWindowCreate",
     "WorkWindowBulkCreate",
+    "WorkWindowDayReplace",
     "WorkWindowTimeSlot",
     "WorkWindowUpdate",
     "WorkWindowResponse",

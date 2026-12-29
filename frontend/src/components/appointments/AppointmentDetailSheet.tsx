@@ -69,10 +69,10 @@ const STATUSES: { id: AppointmentStatus; label: string; activeClass: string }[] 
 ]
 
 const EDIT_BTN_CLASS =
-  'shrink-0 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 px-3 py-2 rounded-btn transition-colors cursor-pointer min-h-[44px] whitespace-nowrap'
+  "relative shrink-0 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
 
 const SECONDARY_ACTION_BTN_CLASS =
-  'shrink-0 inline-flex items-center justify-center text-xs font-semibold text-muted bg-surface border border-border hover:text-text hover:bg-bg hover:border-primary/30 px-3 py-2 rounded-btn transition-colors cursor-pointer min-h-[44px] whitespace-nowrap'
+  "relative shrink-0 inline-flex items-center justify-center text-xs font-semibold text-muted bg-surface border border-border hover:text-text hover:bg-bg hover:border-primary/30 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
 
 function isLocalDateTimeInFuture(dateStr: string, timeStr: string, timezone: string): boolean {
   if (!dateStr || !timeStr) return false
@@ -861,7 +861,7 @@ const AppointmentDetailInner: React.FC<{
                   </span>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => openSection('price')}

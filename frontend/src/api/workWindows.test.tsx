@@ -7,6 +7,7 @@ import {
   useBulkCreateWindows,
   useUpdateWindow,
   useDeleteWindow,
+  useReplaceDayWindows,
 } from './workWindows'
 
 const mockFetch = vi.fn()
@@ -192,5 +193,48 @@ describe('workWindows API hooks', () => {
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true)
     })
+  })
+
+  it('useReplaceDayWindows sends PUT request with windows list', async () => {
+    const replaced = [
+      { id: 10, date: '2026-12-20', start_time: '10:30:00', end_time: '15:30:00' },
+      { id: 11, date: '2026-12-20', start_time: '16:30:00', end_time: '19:00:00' },
+    ]
+
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => replaced,
+    })
+
+    const { result } = renderHook(() => useReplaceDayWindows(), {
+      wrapper: createWrapper(),
+    })
+
+    let res: unknown = null
+    await act(async () => {
+      res = await result.current.mutateAsync({
+        date: '2026-12-20',
+        windows: [
+          { start_time: '10:30:00', end_time: '15:30:00' },
+          { start_time: '16:30:00', end_time: '19:00:00' },
+        ],
+      })
+    })
+
+    expect(res).toEqual(replaced)
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/work-windows/day/2026-12-20',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({
+          windows: [
+            { start_time: '10:30:00', end_time: '15:30:00' },
+            { start_time: '16:30:00', end_time: '19:00:00' },
+          ],
+        }),
+      }),
+    )
   })
 })

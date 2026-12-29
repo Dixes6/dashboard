@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react'
+import { Plus } from 'lucide-react'
 import { BottomSheet } from '../ui/BottomSheet'
 import { ClientPicker, type SelectedClient } from './ClientPicker'
 import { ServicePicker } from './ServicePicker'
@@ -77,6 +78,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
   const [finalPrice, setFinalPrice] = useState(0)
   const [priceOverridden, setPriceOverridden] = useState(false)
   const [note, setNote] = useState('')
+  const [showNote, setShowNote] = useState(false)
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({})
   const [duplicateDetail, setDuplicateDetail] = useState<DuplicateClientDetail | null>(null)
   const [confirmDuplicate, setConfirmDuplicate] = useState(false)
@@ -337,10 +339,10 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
             ) : null}
           </div>
 
-          {/* 4. Статус */}
+          {/* 4. Статус: сетка 2×2 для читаемых кнопок на узких экранах */}
           <div className="space-y-1.5">
             <label className="text-xs text-muted font-medium">Статус</label>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {STATUS_OPTIONS.map((st) => {
                 const isActive = status === st.id
                 const isDisabled = isDateInFuture && st.id !== 'scheduled'
@@ -350,7 +352,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
                     type="button"
                     disabled={isDisabled}
                     onClick={() => setStatus(st.id)}
-                    className={`min-h-[44px] h-11 py-1 px-1 rounded-btn text-[11px] sm:text-xs font-semibold leading-tight flex items-center justify-center text-center transition-all border select-none ${
+                    className={`min-h-[44px] h-11 py-2 px-3 rounded-btn text-sm font-semibold leading-tight flex items-center justify-center text-center transition-all border select-none ${
                       isDisabled
                         ? 'opacity-40 bg-bg text-muted border-border cursor-not-allowed'
                         : isActive
@@ -373,20 +375,51 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
           />
 
           {/* 6. Заметка */}
-          <div className="space-y-1">
-            <label htmlFor="apt-note" className="text-xs text-muted font-medium">
-              Заметка
-            </label>
-            <textarea
-              id="apt-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={2}
-              maxLength={2000}
-              placeholder="Пожелания, предупреждения…"
-              className="w-full px-3 py-2.5 rounded-btn border border-border bg-surface text-text text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
+          {showNote ? (
+            <div className="p-3 bg-bg rounded-btn border border-border space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="apt-note" className="text-xs text-muted font-medium">
+                  Заметка к записи
+                </label>
+                {note.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setNote('')}
+                    className="text-xs font-semibold text-muted hover:text-text px-2 py-1 rounded-btn hover:bg-border/40 transition-colors cursor-pointer min-h-[44px]"
+                  >
+                    Очистить
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowNote(false)}
+                    className="text-xs font-semibold text-muted hover:text-text px-2 py-1 rounded-btn hover:bg-border/40 transition-colors cursor-pointer min-h-[44px]"
+                  >
+                    Скрыть
+                  </button>
+                )}
+              </div>
+              <textarea
+                id="apt-note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={3}
+                maxLength={2000}
+                autoFocus
+                placeholder="Пожелания, особенности…"
+                className="w-full px-3 py-2.5 rounded-btn border border-border bg-surface text-text text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowNote(true)}
+              className="w-full min-h-[44px] h-11 px-3 rounded-btn border border-dashed border-border bg-bg/60 text-sm font-medium text-muted hover:text-text hover:border-primary/40 hover:bg-primary-soft/30 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>Добавить заметку к этой записи</span>
+            </button>
+          )}
 
           {submitError ? (
             <p className="text-sm text-danger font-medium">{submitError}</p>

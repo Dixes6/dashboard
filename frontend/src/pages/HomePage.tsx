@@ -6,9 +6,7 @@ import {
   useCalendar,
   useDay,
   useNextAppointment,
-  useCreateWindow,
-  useUpdateWindow,
-  useDeleteWindow,
+  useReplaceDayWindows,
   useBulkCreateWindows,
   ApiError,
 } from '../api'
@@ -31,6 +29,10 @@ import {
   getTodayInTimezone,
   calculateBulkWorkDates,
   validateWorkWindows,
+  normalizeTimeToSeconds,
+  areWorkWindowsEqual,
+  formatWorkWindowsSummary,
+  findAppointmentsOutsideWindows,
   type EditableWindow,
 } from '../lib'
 
@@ -95,9 +97,7 @@ export const HomePage: React.FC = () => {
 
   const { data: nextAppointment, isLoading: nextLoading, error: nextError } = useNextAppointment()
 
-  const createWindow = useCreateWindow()
-  const updateWindow = useUpdateWindow()
-  const deleteWindow = useDeleteWindow()
+  const replaceDayWindows = useReplaceDayWindows()
   const bulkCreateWindows = useBulkCreateWindows()
 
   const [selectedAppointment, setSelectedAppointment] = useState<AppointmentResponse | null>(null)
@@ -110,6 +110,7 @@ export const HomePage: React.FC = () => {
   const [dayWindows, setDayWindows] = useState<EditableWindow[]>([])
   const [initialDayWindows, setInitialDayWindows] = useState<WorkWindowResponse[]>([])
   const [workWindowsError, setWorkWindowsError] = useState<string | null>(null)
+  const [confirmChangeWindows, setConfirmChangeWindows] = useState(false)
   const [confirmDayOff, setConfirmDayOff] = useState(false)
 
   // Заполнить месяц
@@ -146,8 +147,16 @@ export const HomePage: React.FC = () => {
       })),
     )
     setWorkWindowsError(null)
+    setConfirmChangeWindows(false)
     setConfirmDayOff(false)
     setWorkWindowsSheetOpen(true)
+  }
+
+  const handleCloseWorkWindowsSheet = () => {
+    setWorkWindowsSheetOpen(false)
+    setConfirmChangeWindows(false)
+    setConfirmDayOff(false)
+    setWorkWindowsError(null)
   }
 
   const handleAddDayWindow = () => {
@@ -162,51 +171,26 @@ export const HomePage: React.FC = () => {
     setWorkWindowsError(null)
   }
 
-  const handleSaveDayWindows = async () => {
+  const initialEditableWindows = useMemo<EditableWindow[]>(
+    () =>
+      initialDayWindows.map((w) => ({
+        id: w.id,
+        start_time: formatTime(w.start_time),
+        end_time: formatTime(w.end_time),
+      })),
+    [initialDayWindows],
+  )
+
+  const performSaveDayWindows = async () => {
     setWorkWindowsError(null)
-    const validationError = validateWorkWindows(dayWindows)
-    if (validationError) {
-      setWorkWindowsError(validationError)
-      return
-    }
-
     try {
-      // 1. Удаляем окна, отсутствующие в новом списке
-      const currentIds = new Set(dayWindows.map((w) => w.id).filter(Boolean))
-      const toDelete = initialDayWindows.filter((w) => !currentIds.has(w.id))
-      for (const w of toDelete) {
-        await deleteWindow.mutateAsync(w.id)
-      }
-
-      // 2. Добавляем новые окна (без id)
-      const toCreate = dayWindows.filter((w) => !w.id)
-      for (const w of toCreate) {
-        await createWindow.mutateAsync({
-          date: selectedDate,
-          start_time: w.start_time.length === 5 ? `${w.start_time}:00` : w.start_time,
-          end_time: w.end_time.length === 5 ? `${w.end_time}:00` : w.end_time,
-        })
-      }
-
-      // 3. Изменяем существующие окна
-      const toUpdate = dayWindows.filter((w) => {
-        if (!w.id) return false
-        const orig = initialDayWindows.find((init) => init.id === w.id)
-        if (!orig) return false
-        return (
-          formatTime(orig.start_time) !== w.start_time ||
-          formatTime(orig.end_time) !== w.end_time
-        )
+      await replaceDayWindows.mutateAsync({
+        date: selectedDate,
+        windows: dayWindows.map((w) => ({
+          start_time: normalizeTimeToSeconds(w.start_time),
+          end_time: normalizeTimeToSeconds(w.end_time),
+        })),
       })
-      for (const w of toUpdate) {
-        await updateWindow.mutateAsync({
-          id: w.id!,
-          data: {
-            start_time: w.start_time.length === 5 ? `${w.start_time}:00` : w.start_time,
-            end_time: w.end_time.length === 5 ? `${w.end_time}:00` : w.end_time,
-          },
-        })
-      }
 
       if (dayWindows.length > 0) {
         const last = dayWindows[dayWindows.length - 1]
@@ -214,7 +198,7 @@ export const HomePage: React.FC = () => {
       }
 
       showToast('Рабочее время сохранено', 'success')
-      setWorkWindowsSheetOpen(false)
+      handleCloseWorkWindowsSheet()
     } catch (err: unknown) {
       let msg = 'Не удалось сохранить рабочее время'
       if (err instanceof ApiError) {
@@ -226,15 +210,36 @@ export const HomePage: React.FC = () => {
     }
   }
 
+  const handleSaveDayWindows = async () => {
+    setWorkWindowsError(null)
+    const validationError = validateWorkWindows(dayWindows)
+    if (validationError) {
+      setWorkWindowsError(validationError)
+      return
+    }
+
+    if (initialDayWindows.length === 0) {
+      await performSaveDayWindows()
+      return
+    }
+
+    if (areWorkWindowsEqual(initialEditableWindows, dayWindows)) {
+      handleCloseWorkWindowsSheet()
+      return
+    }
+
+    setConfirmChangeWindows(true)
+  }
+
   const handleMakeDayOff = async () => {
     setWorkWindowsError(null)
     try {
-      for (const w of initialDayWindows) {
-        await deleteWindow.mutateAsync(w.id)
-      }
+      await replaceDayWindows.mutateAsync({
+        date: selectedDate,
+        windows: [],
+      })
       showToast('Рабочее время удалено', 'info')
-      setConfirmDayOff(false)
-      setWorkWindowsSheetOpen(false)
+      handleCloseWorkWindowsSheet()
     } catch (err: unknown) {
       let msg = 'Не удалось удалить рабочее время'
       if (err instanceof ApiError) {
@@ -360,18 +365,13 @@ export const HomePage: React.FC = () => {
   const appointments = day?.appointments ?? []
   const workWindows = day?.work_windows ?? []
 
-  const workTimeString =
-    workWindows.length > 0
-      ? `Рабочее время: ${workWindows.map((w) => `${formatTime(w.start_time)}–${formatTime(w.end_time)}`).join(', ')}`
-      : 'Рабочее время не задано'
-
   const hasExpectedIncome = typeof day?.expected_income === 'number' && day.expected_income > 0
 
   const next = nextAppointment
   const nextTotalDuration = next?.services.reduce((sum, s) => sum + s.duration_snapshot, 0) ?? 0
 
-  const isSavingDayWindows =
-    createWindow.isPending || updateWindow.isPending || deleteWindow.isPending
+  const isSavingDayWindows = replaceDayWindows.isPending
+  const affectedScheduledAppointments = findAppointmentsOutsideWindows(appointments, dayWindows)
 
   return (
     <ToastProvider>
@@ -457,28 +457,39 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Нижняя строка шапки: Рабочее время и кнопка «Изменить» */}
-            <div className="flex items-center justify-between gap-2 text-xs text-muted flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-muted leading-tight">
-                  {workTimeString}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleOpenWorkWindowsSheet}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-ink px-2 py-1 rounded-btn hover:bg-primary-soft/40 transition-colors cursor-pointer min-h-[32px]"
-                  aria-label="Изменить рабочее время"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>Изменить</span>
-                </button>
+            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+              <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
+                {workWindows.length > 0 ? (
+                  <>
+                    <span>Рабочее время:</span>
+                    {workWindows.map((w, idx) => (
+                      <span key={w.id} className="whitespace-nowrap">
+                        {formatTime(w.start_time)}–{formatTime(w.end_time)}
+                        {idx < workWindows.length - 1 ? ',' : ''}
+                      </span>
+                    ))}
+                  </>
+                ) : (
+                  <span>Рабочее время не задано</span>
+                )}
               </div>
 
-              {hasExpectedIncome && (
-                <span className="text-muted shrink-0 leading-tight">
-                  Ожидается: {formatMoney(day.expected_income)}
-                </span>
-              )}
+              <button
+                type="button"
+                onClick={handleOpenWorkWindowsSheet}
+                className="relative shrink-0 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
+                aria-label="Изменить рабочее время"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Изменить</span>
+              </button>
             </div>
+
+            {hasExpectedIncome ? (
+              <span className="text-xs text-muted leading-tight">
+                Ожидается: {formatMoney(day.expected_income)}
+              </span>
+            ) : null}
           </div>
 
           {/* Список записей */}
@@ -580,78 +591,151 @@ export const HomePage: React.FC = () => {
       {/* 2. BottomSheet: Рабочее время выбранного дня */}
       <BottomSheet
         isOpen={workWindowsSheetOpen}
-        onClose={() => setWorkWindowsSheetOpen(false)}
+        onClose={handleCloseWorkWindowsSheet}
         title={`Рабочее время, ${formatDate(selectedDate, 'd MMMM')}`}
       >
         <div className="space-y-4 text-text font-sans">
-          {appointments.length > 0 && (
-            <div className="p-3 rounded-btn bg-primary-soft/50 border border-primary/20 text-xs text-primary-ink">
-              На этот день уже есть записи ({appointments.length}), они останутся.
-            </div>
-          )}
-
-          <WorkWindowsEditor
-            windows={dayWindows}
-            onChange={(newWindows) => {
-              setDayWindows(newWindows)
-              setWorkWindowsError(null)
-            }}
-            slotStepSeconds={slotStepSeconds}
-            emptyMessage="Рабочих окон нет (день свободный)"
-            onAddWindow={handleAddDayWindow}
-          />
-
-          {workWindowsError && (
-            <p className="text-xs text-danger font-medium">{workWindowsError}</p>
-          )}
-
-          {confirmDayOff ? (
-            <div className="p-3 bg-danger/10 border border-danger/30 rounded-btn space-y-2.5">
-              <p className="text-xs text-danger font-semibold">
-                {appointments.length > 0
-                  ? `На этот день уже есть записи (${appointments.length}), они останутся. Удалить все рабочие окна дня?`
-                  : 'Удалить все рабочие окна этого дня?'}
+          {confirmChangeWindows ? (
+            <div className="space-y-3">
+              <p className="text-sm font-semibold text-text">
+                Вы действительно хотите изменить рабочее время?
               </p>
+
+              <div className="p-3 bg-primary-soft/50 border border-primary/20 rounded-btn space-y-2 text-sm">
+                <div>
+                  <span className="text-xs text-muted block">Было</span>
+                  <span className="font-semibold text-text break-words">
+                    {formatWorkWindowsSummary(initialEditableWindows)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs text-muted block">Стало</span>
+                  <span className="font-bold text-primary-ink break-words">
+                    {formatWorkWindowsSummary(dayWindows)}
+                  </span>
+                </div>
+              </div>
+
+              {affectedScheduledAppointments.length > 0 ? (
+                <div className="p-3 bg-danger/10 border border-danger/30 rounded-btn space-y-2">
+                  <p className="text-xs text-danger font-semibold leading-snug">
+                    Эти запланированные записи окажутся вне нового рабочего времени, но останутся в календаре:
+                  </p>
+                  <ul className="space-y-1 text-sm text-text">
+                    {affectedScheduledAppointments.map((apt) => (
+                      <li key={apt.id} className="break-words">
+                        <span className="font-semibold">
+                          {formatTime(apt.local_start_time)}–{formatTime(apt.local_end_time)}
+                        </span>
+                        {' · '}
+                        {apt.client.name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {workWindowsError ? (
+                <p className="text-xs text-danger font-medium">{workWindowsError}</p>
+              ) : null}
+
               <div className="flex gap-2">
                 <Button
                   type="button"
-                  variant="danger"
-                  className="flex-1 text-xs h-10 min-h-[40px]"
-                  onClick={handleMakeDayOff}
-                  loading={deleteWindow.isPending}
+                  variant="primary"
+                  className="flex-1 min-h-[44px] text-sm"
+                  onClick={performSaveDayWindows}
+                  loading={isSavingDayWindows}
                 >
-                  Да, сделать выходным
+                  Да, изменить
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
-                  className="flex-1 text-xs h-10 min-h-[40px]"
-                  onClick={() => setConfirmDayOff(false)}
+                  className="flex-1 min-h-[44px] text-sm"
+                  onClick={() => {
+                    setConfirmChangeWindows(false)
+                    setWorkWindowsError(null)
+                  }}
+                  disabled={isSavingDayWindows}
                 >
                   Отмена
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="flex gap-2 pt-2">
-              <Button
-                type="button"
-                variant="primary"
-                className="flex-1"
-                onClick={handleSaveDayWindows}
-                loading={isSavingDayWindows}
-              >
-                Сохранить
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="border-danger/30 text-danger hover:bg-danger/10"
-                onClick={() => setConfirmDayOff(true)}
-              >
-                Сделать выходным
-              </Button>
-            </div>
+            <>
+              {appointments.length > 0 ? (
+                <div className="p-3 rounded-btn bg-primary-soft/50 border border-primary/20 text-xs text-primary-ink">
+                  На этот день уже есть записи ({appointments.length}), они останутся.
+                </div>
+              ) : null}
+
+              <WorkWindowsEditor
+                windows={dayWindows}
+                onChange={(newWindows) => {
+                  setDayWindows(newWindows)
+                  setWorkWindowsError(null)
+                }}
+                slotStepSeconds={slotStepSeconds}
+                emptyMessage="Рабочих окон нет (день свободный)"
+                onAddWindow={handleAddDayWindow}
+              />
+
+              {workWindowsError ? (
+                <p className="text-xs text-danger font-medium">{workWindowsError}</p>
+              ) : null}
+
+              {confirmDayOff ? (
+                <div className="p-3 bg-danger/10 border border-danger/30 rounded-btn space-y-2.5">
+                  <p className="text-xs text-danger font-semibold">
+                    {appointments.length > 0
+                      ? `На этот день уже есть записи (${appointments.length}), они останутся. Удалить все рабочие окна дня?`
+                      : 'Удалить все рабочие окна этого дня?'}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="danger"
+                      className="flex-1 text-xs min-h-[44px]"
+                      onClick={handleMakeDayOff}
+                      loading={isSavingDayWindows}
+                    >
+                      Да, сделать выходным
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="flex-1 text-xs min-h-[44px]"
+                      onClick={() => setConfirmDayOff(false)}
+                      disabled={isSavingDayWindows}
+                    >
+                      Отмена
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="flex-1 min-h-[44px]"
+                    onClick={handleSaveDayWindows}
+                    loading={isSavingDayWindows}
+                  >
+                    Сохранить
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="border-danger/30 text-danger hover:bg-danger/10 min-h-[44px]"
+                    onClick={() => setConfirmDayOff(true)}
+                  >
+                    Сделать выходным
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </BottomSheet>
