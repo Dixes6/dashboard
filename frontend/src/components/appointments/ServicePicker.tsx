@@ -75,7 +75,9 @@ export const ServicePicker: React.FC<ServicePickerProps> = ({ selectedIds, onCha
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex-1 min-w-0">
-                      <span className="text-sm font-semibold block truncate">{svc.name}</span>
+                      <span className="text-sm font-semibold block leading-snug line-clamp-2 break-words">
+                        {svc.name}
+                      </span>
                       <span className="text-sm text-muted">
                         {formatDuration(svc.duration_minutes * count)}
                         {count > 1 ? ` · ${formatMoney(svc.price)} × ${count}` : ''}
@@ -110,7 +112,9 @@ export const ServicePicker: React.FC<ServicePickerProps> = ({ selectedIds, onCha
                 }`}
               >
                 <div className="flex-1 min-w-0">
-                  <span className="text-sm font-semibold block truncate">{svc.name}</span>
+                  <span className="text-sm font-semibold block leading-snug line-clamp-2 break-words">
+                    {svc.name}
+                  </span>
                   <span className="text-sm text-muted">
                     {formatDuration(svc.duration_minutes)}
                     {svc.allow_multiple ? ' · можно несколько' : ''}

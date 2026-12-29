@@ -413,7 +413,7 @@ export const HomePage: React.FC = () => {
                 <span className="text-[18px] font-extrabold text-text font-sans leading-tight truncate">
                   {next.client.name}
                 </span>
-                <span className="text-sm text-muted leading-normal mt-0.5 truncate">
+                <span className="text-sm text-muted leading-normal mt-0.5 line-clamp-2 break-words">
                   {formatGroupedServices(next.services, ', ')} · {formatDuration(nextTotalDuration)}
                 </span>
               </div>
@@ -528,7 +528,7 @@ export const HomePage: React.FC = () => {
                           <span className="text-base font-extrabold text-text font-sans leading-tight mt-0.5 truncate">
                             {apt.client.name}
                           </span>
-                          <span className="text-sm text-muted leading-tight mt-0.5 truncate">
+                          <span className="text-sm text-muted leading-snug mt-0.5 line-clamp-2 break-words">
                             {formatGroupedServices(apt.services, ', ')}
                           </span>
                         </div>
@@ -760,7 +760,7 @@ export const HomePage: React.FC = () => {
                     key={wd.id}
                     type="button"
                     onClick={() => toggleBulkWeekday(wd.id)}
-                    className={`flex-1 h-10 min-h-[40px] rounded-btn font-semibold text-sm transition-colors cursor-pointer select-none ${
+                    className={`flex-1 h-11 min-h-[44px] rounded-btn font-semibold text-sm transition-colors cursor-pointer select-none ${
                       isSelected
                         ? 'bg-primary text-surface shadow-soft'
                         : 'bg-bg text-muted border border-border hover:border-primary/50'
@@ -814,7 +814,7 @@ export const HomePage: React.FC = () => {
           <Button
             type="submit"
             variant="primary"
-            className="w-full"
+            className="w-full disabled:opacity-100 disabled:bg-bg disabled:text-muted disabled:border disabled:border-border disabled:shadow-none"
             disabled={targetBulkDates.length === 0 || bulkWindows.length === 0 || bulkCreateWindows.isPending}
             loading={bulkCreateWindows.isPending}
           >

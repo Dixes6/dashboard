@@ -224,12 +224,12 @@ export const FinancePage: React.FC = () => {
                       <span className="text-sm text-muted leading-tight">
                         {formatShortDate(item.date)}
                       </span>
-                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                        <span className="text-sm font-bold text-text font-sans truncate">
+                      <div className="flex items-start gap-1.5 mt-0.5 flex-wrap">
+                        <span className="text-sm font-bold text-text font-sans leading-snug line-clamp-2 break-words">
                           {item.label}
                         </span>
                         {isVisit ? (
-                          <span className="inline-flex items-center text-sm font-semibold bg-primary-soft text-primary-ink rounded-full px-2 py-0.5 leading-none">
+                          <span className="inline-flex items-center text-sm font-semibold bg-primary-soft text-primary-ink rounded-full px-2 py-0.5 leading-none shrink-0">
                             Визит
                           </span>
                         ) : null}

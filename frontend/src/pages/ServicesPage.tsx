@@ -1,5 +1,5 @@
 import React, { useState, useId } from 'react'
-import { ChevronUp, ChevronDown, Sparkles, Image as ImageIcon } from 'lucide-react'
+import { ChevronUp, ChevronDown, Sparkles, Image as ImageIcon, ArrowUpDown, Check } from 'lucide-react'
 import { useServices, useCreateService, useUpdateService } from '../api'
 import type { ServiceResponse } from '../api'
 import { ApiError } from '../api/client'
@@ -22,6 +22,7 @@ export const ServicesPage: React.FC = () => {
   // BottomSheet modal state
   const [isSheetOpen, setSheetOpen] = useState(false)
   const [isPriceSheetOpen, setPriceSheetOpen] = useState(false)
+  const [isSorting, setIsSorting] = useState(false)
   const [editingService, setEditingService] = useState<ServiceResponse | null>(null)
 
   // Form states
@@ -247,16 +248,42 @@ export const ServicesPage: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col gap-5 pb-6">
       {/* Header section */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <h2 className="text-2xl font-heading font-semibold text-text">Услуги</h2>
-        <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-2xl font-heading font-semibold text-text">Услуги</h2>
+          {activeServices.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => setIsSorting((prev) => !prev)}
+              aria-pressed={isSorting}
+              className={`relative shrink-0 inline-flex items-center justify-center gap-1.5 text-sm font-semibold h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap border after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 ${
+                isSorting
+                  ? 'bg-primary text-surface border-primary shadow-soft'
+                  : 'text-primary-ink bg-surface border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50'
+              }`}
+            >
+              {isSorting ? (
+                <>
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                  <span>Готово</span>
+                </>
+              ) : (
+                <>
+                  <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                  <span>Порядок</span>
+                </>
+              )}
+            </button>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-2 gap-2 w-full">
           <Button
             type="button"
             variant="secondary"
             onClick={() => setPriceSheetOpen(true)}
-            className="min-h-[44px] h-11 px-3.5 text-sm whitespace-nowrap"
+            className="w-full min-h-[44px] h-11 px-2.5 text-sm whitespace-nowrap"
           >
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5">
               <ImageIcon className="w-4 h-4 shrink-0" />
               <span>Прайс-картинка</span>
             </span>
@@ -265,7 +292,7 @@ export const ServicesPage: React.FC = () => {
             type="button"
             variant="primary"
             onClick={handleOpenCreate}
-            className="min-h-[44px] h-11 px-3.5 sm:px-4 text-sm whitespace-nowrap"
+            className="w-full min-h-[44px] h-11 px-2.5 text-sm whitespace-nowrap"
           >
             <span>Добавить услугу</span>
           </Button>
@@ -294,12 +321,14 @@ export const ServicesPage: React.FC = () => {
               <div
                 key={service.id}
                 role="listitem"
-                onClick={() => handleOpenEdit(service)}
-                className="bg-surface border border-border rounded-card p-3.5 sm:p-4 shadow-soft hover:border-primary/40 transition-colors duration-150 cursor-pointer flex items-center justify-between gap-2.5 select-none"
+                onClick={isSorting ? undefined : () => handleOpenEdit(service)}
+                className={`bg-surface border border-border rounded-card p-3.5 sm:p-4 shadow-soft transition-colors duration-150 flex items-center justify-between gap-2.5 select-none ${
+                  isSorting ? '' : 'hover:border-primary/40 cursor-pointer'
+                }`}
               >
                 {/* Left: Info */}
-                <div className="flex-1 min-w-0 pr-2">
-                  <h3 className="text-base font-sans font-bold text-text truncate">
+                <div className="flex-1 min-w-0 pr-1">
+                  <h3 className="text-base font-sans font-bold text-text leading-snug line-clamp-2 break-words">
                     {service.name}
                   </h3>
                   <div className="text-sm text-muted mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -312,40 +341,34 @@ export const ServicesPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right: Price & Order buttons */}
-                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                  <span className="text-base sm:text-lg font-bold text-text whitespace-nowrap">
+                {/* Right: Price (or Order buttons in sort mode) */}
+                {isSorting ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isFirst}
+                      onClick={() => handleMove(index, 'up')}
+                      aria-label={`Переместить ${service.name} выше`}
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-text bg-bg border border-border hover:border-primary/40 rounded-btn transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <ChevronUp className="w-5 h-5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isLast}
+                      onClick={() => handleMove(index, 'down')}
+                      aria-label={`Переместить ${service.name} ниже`}
+                      className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-text bg-bg border border-border hover:border-primary/40 rounded-btn transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <ChevronDown className="w-5 h-5" />
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-base sm:text-lg font-bold text-text whitespace-nowrap shrink-0">
                     {formatMoney(service.price)}
                   </span>
-
-                  <div className="flex flex-col gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                    {!isFirst ? (
-                      <button
-                        type="button"
-                        onClick={() => handleMove(index, 'up')}
-                        aria-label={`Переместить ${service.name} выше`}
-                        className="w-11 h-6 min-w-[44px] flex items-center justify-center text-muted hover:text-text rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      >
-                        <ChevronUp className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <div className="w-11 h-6 min-w-[44px]" aria-hidden="true" />
-                    )}
-
-                    {!isLast ? (
-                      <button
-                        type="button"
-                        onClick={() => handleMove(index, 'down')}
-                        aria-label={`Переместить ${service.name} ниже`}
-                        className="w-11 h-6 min-w-[44px] flex items-center justify-center text-muted hover:text-text rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      >
-                        <ChevronDown className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <div className="w-11 h-6 min-w-[44px]" aria-hidden="true" />
-                    )}
-                  </div>
-                </div>
+                )}
               </div>
             )
           })}
@@ -388,7 +411,7 @@ export const ServicesPage: React.FC = () => {
                   className="p-3.5 rounded-card border border-border/80 bg-surface/50 text-muted cursor-pointer hover:border-border transition-colors flex items-center justify-between gap-3 select-none"
                 >
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-sm font-sans font-medium text-muted line-through truncate">
+                    <h4 className="text-sm font-sans font-medium text-muted line-through leading-snug line-clamp-2 break-words">
                       {service.name}
                     </h4>
                     <span className="text-sm text-muted">
@@ -400,7 +423,7 @@ export const ServicesPage: React.FC = () => {
                     <div className="text-sm font-medium text-muted whitespace-nowrap">
                       {formatMoney(service.price)}
                     </div>
-                    <span className="text-xs text-accent font-medium">В архиве</span>
+                    <span className="text-sm text-muted font-medium">В архиве</span>
                   </div>
                 </div>
               ))}
