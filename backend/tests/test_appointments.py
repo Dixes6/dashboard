@@ -883,7 +883,7 @@ def test_create_non_scheduled_appointment_in_future_forbidden(client: TestClient
             },
         )
         assert res.status_code == 422, f"Expected 422 for {forbidden_status}, got {res.status_code}"
-        assert "Статусы 'completed' и 'no_show' запрещены для записей в будущем" in res.text
+        assert "Статусы «Состоялась» и «Не пришёл» запрещены для записей в будущем" in res.text
 
     res_cancelled = client.post(
         "/api/appointments",
@@ -1124,7 +1124,7 @@ def test_patch_future_appointment_to_completed_returns_422(client: TestClient, t
         json={"status": "completed"},
     )
     assert patch_res.status_code == 422
-    assert "Статусы 'completed' и 'no_show' запрещены для записей в будущем" in patch_res.text
+    assert "Статусы «Состоялась» и «Не пришёл» запрещены для записей в будущем" in patch_res.text
 
 
 def test_patch_future_appointment_to_cancelled_returns_200(client: TestClient, test_user):
@@ -1184,7 +1184,57 @@ def test_patch_reschedule_completed_appointment_to_future_returns_422(
         json={"starts_at": future_dt},
     )
     assert patch_res.status_code == 422
-    assert "Статусы 'completed' и 'no_show' запрещены для записей в будущем" in patch_res.text
+    assert "Статусы «Состоялась» и «Не пришёл» запрещены для записей в будущем" in patch_res.text
+
+
+def test_patch_appointment_keeps_existing_archived_service(client: TestClient, test_user):
+    """Editing services on an appointment that already contains an archived service succeeds."""
+    _login(client, test_user)
+    archived_svc = _create_service(client, name="Архивный дизайн", price=700, duration=30)
+    active_svc = _create_service(client, name="Маникюр", price=1500, duration=60)
+    cl = _create_client_via_api(client)
+
+    create_res = client.post(
+        "/api/appointments",
+        json={
+            "client_id": cl["id"],
+            "starts_at": "2024-06-10T10:00:00",
+            "service_ids": [archived_svc["id"]],
+            "force": True,
+        },
+    )
+    assert create_res.status_code == 201
+    appt_id = create_res.json()["id"]
+
+    # Archive the service and change its price (snapshot must stay preserved)
+    arch_res = client.patch(
+        f"/api/services/{archived_svc['id']}",
+        json={"is_active": False, "price": 9999},
+    )
+    assert arch_res.status_code == 200
+
+    # Adding an active service while keeping the archived one succeeds
+    patch_res = client.patch(
+        f"/api/appointments/{appt_id}",
+        json={"service_ids": [archived_svc["id"], active_svc["id"]], "force": True},
+    )
+    assert patch_res.status_code == 200
+    body = patch_res.json()
+    assert [s["service_id"] for s in body["services"]] == [archived_svc["id"], active_svc["id"]]
+    assert body["services"][0]["price_snapshot"] == 700
+    assert body["list_price"] == 2200
+
+    # Adding an extra copy of the archived service is rejected with 422 without raw id
+    dup_res = client.patch(
+        f"/api/appointments/{appt_id}",
+        json={
+            "service_ids": [archived_svc["id"], archived_svc["id"], active_svc["id"]],
+            "force": True,
+        },
+    )
+    assert dup_res.status_code == 422
+    assert "в архиве" in dup_res.text
+    assert "id=" not in dup_res.text
 
 
 def test_patch_clear_note_with_null(client: TestClient, test_user):

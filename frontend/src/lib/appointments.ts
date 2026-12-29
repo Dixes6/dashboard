@@ -194,3 +194,36 @@ export function splitClientSearchInput(raw: string): { name: string; phone: stri
 
   return { name: trimmed, phone: '' }
 }
+
+/**
+ * Проверяет, находится ли локальная пара (dateStr, timeStr) в будущем
+ * относительно текущего момента в указанном часовом поясе.
+ */
+export function isLocalDateTimeInFuture(
+  dateStr: string,
+  timeStr: string,
+  timezone: string,
+): boolean {
+  if (!dateStr || !timeStr) return false
+  const formatter = new Intl.DateTimeFormat('ru-RU', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+  const parts = formatter.formatToParts(new Date())
+  const year = parts.find((p) => p.type === 'year')?.value ?? '0000'
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01'
+  const day = parts.find((p) => p.type === 'day')?.value ?? '01'
+  const rawHour = parts.find((p) => p.type === 'hour')?.value ?? '00'
+  const hour = rawHour === '24' ? '00' : rawHour
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00'
+  const nowKey = `${year}-${month}-${day}T${hour}:${minute}`
+  const match = /^(\d{2}):(\d{2})/.exec(timeStr.trim())
+  if (!match) return false
+  const targetTime = `${match[1]}:${match[2]}`
+  return `${dateStr}T${targetTime}` > nowKey
+}

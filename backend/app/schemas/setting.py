@@ -1,3 +1,4 @@
+import re
 import zoneinfo
 from urllib.parse import urlsplit
 
@@ -7,6 +8,8 @@ ALLOWED_SLOT_STEPS = {5, 10, 15, 20, 30, 60}
 ALLOWED_TELEGRAM_HOSTS = frozenset({"t.me", "telegram.me"})
 ALLOWED_WHATSAPP_HOSTS = frozenset({"wa.me", "api.whatsapp.com", "chat.whatsapp.com"})
 ALLOWED_MAX_HOSTS = frozenset({"max.ru", "www.max.ru"})
+TELEGRAM_USERNAME_RE = re.compile(r"@?[A-Za-z][A-Za-z0-9_]{4,31}")
+WHATSAPP_PHONE_RE = re.compile(r"[+\d][\d\s()-]*")
 
 
 def _strip_optional(value: str | None) -> str | None:
@@ -89,6 +92,11 @@ class SettingUpdate(BaseModel):
         lower = cleaned.lower()
         if ":" in cleaned or lower.startswith(("t.me/", "telegram.me/")):
             return _validate_contact_url(cleaned, ALLOWED_TELEGRAM_HOSTS, "Telegram")
+        if not TELEGRAM_USERNAME_RE.fullmatch(cleaned):
+            raise ValueError(
+                "Укажите корректный username Telegram (5–32 латинских символа, цифры или _) "
+                "или ссылку https://t.me/..."
+            )
         return cleaned
 
     @field_validator("master_whatsapp")
@@ -102,6 +110,12 @@ class SettingUpdate(BaseModel):
             ("wa.me/", "api.whatsapp.com/", "chat.whatsapp.com/")
         ):
             return _validate_contact_url(cleaned, ALLOWED_WHATSAPP_HOSTS, "WhatsApp")
+        digits = re.sub(r"\D", "", cleaned)
+        if not WHATSAPP_PHONE_RE.fullmatch(cleaned) or not (10 <= len(digits) <= 15):
+            raise ValueError(
+                "Укажите корректный номер телефона WhatsApp (10–15 цифр) "
+                "или ссылку https://wa.me/..."
+            )
         return cleaned
 
     @field_validator("master_max")

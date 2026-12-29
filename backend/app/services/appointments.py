@@ -1,4 +1,5 @@
 import zoneinfo
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -150,7 +151,7 @@ async def _load_services_ordered(
         if svc is None:
             raise ValueError(f"Услуга с id={sid} не найдена")
         if not svc.is_active:
-            raise ValueError(f"Услуга '{svc.name}' (id={sid}) неактивна")
+            raise ValueError(f"Услуга «{svc.name}» в архиве и не может быть добавлена")
         ordered.append(svc)
 
     return ordered
@@ -239,7 +240,7 @@ async def create_appointment(
         AppointmentStatus.COMPLETED,
         AppointmentStatus.NO_SHOW,
     ):
-        raise ValueError("Статусы 'completed' и 'no_show' запрещены для записей в будущем")
+        raise ValueError("Статусы «Состоялась» и «Не пришёл» запрещены для записей в будущем")
 
     total_duration = sum(s.duration_minutes for s in services)
 
@@ -425,7 +426,7 @@ async def update_appointment(
         AppointmentStatus.COMPLETED,
         AppointmentStatus.NO_SHOW,
     ):
-        raise ValueError("Статусы 'completed' и 'no_show' запрещены для записей в будущем")
+        raise ValueError("Статусы «Состоялась» и «Не пришёл» запрещены для записей в будущем")
 
     if data.client_id is not None:
         stmt = select(Client).where(
@@ -445,6 +446,7 @@ async def update_appointment(
 
     if data.service_ids is not None:
         existing_svcs = {s.service_id: s for s in appointment.appointment_services}
+        remaining_existing = Counter(s.service_id for s in appointment.appointment_services)
 
         unique_ids = list(dict.fromkeys(data.service_ids))
         stmt = select(Service).where(Service.id.in_(unique_ids))
@@ -456,10 +458,9 @@ async def update_appointment(
             svc = services_map.get(sid)
             if svc is None:
                 raise ValueError(f"Услуга с id={sid} не найдена")
-            if not svc.is_active:
-                raise ValueError(f"Услуга '{svc.name}' (id={sid}) неактивна")
 
-            if sid in existing_svcs:
+            if remaining_existing[sid] > 0:
+                remaining_existing[sid] -= 1
                 old = existing_svcs[sid]
                 new_snapshots.append({
                     "service_id": sid,
@@ -469,6 +470,8 @@ async def update_appointment(
                     "position": position,
                 })
             else:
+                if not svc.is_active:
+                    raise ValueError(f"Услуга «{svc.name}» в архиве и не может быть добавлена")
                 new_snapshots.append({
                     "service_id": sid,
                     "name_snapshot": svc.name,

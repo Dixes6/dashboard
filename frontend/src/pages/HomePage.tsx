@@ -11,7 +11,7 @@ import {
   ApiError,
 } from '../api'
 import type { AppointmentResponse, WorkWindowResponse } from '../api'
-import { Card, EmptyState, Button, BottomSheet, Spinner, ToastProvider, useToast } from '../components/ui'
+import { Card, EmptyState, Button, BottomSheet, Spinner, useToast } from '../components/ui'
 import { Calendar } from '../components/Calendar'
 import { WorkWindowsEditor } from '../components'
 import { AppointmentFormSheet } from '../components/appointments/AppointmentFormSheet'
@@ -374,7 +374,7 @@ export const HomePage: React.FC = () => {
   const affectedScheduledAppointments = findAppointmentsOutsideWindows(appointments, dayWindows)
 
   return (
-    <ToastProvider>
+    <>
       <div className="w-full max-w-[480px] mx-auto flex flex-col gap-4 pb-28">
         {/* Баннер о новых заявках из Telegram Mini App */}
         {pendingRequestsCount > 0 ? (
@@ -872,6 +872,6 @@ export const HomePage: React.FC = () => {
           }}
         />
       )}
-    </ToastProvider>
+    </>
   )
 }

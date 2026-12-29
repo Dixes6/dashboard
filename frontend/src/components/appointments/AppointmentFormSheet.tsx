@@ -11,7 +11,7 @@ import { useDay, type AppointmentResponse } from '../../api/home'
 import { useServices } from '../../api/services'
 import type { components } from '../../api/schema'
 import { formatDate, formatDuration, getTodayInTimezone } from '../../lib'
-import { computeTotals, computeEnd, digitsOnly } from '../../lib/appointments'
+import { computeTotals, computeEnd, digitsOnly, isLocalDateTimeInFuture } from '../../lib/appointments'
 
 type SettingResponse = components['schemas']['SettingResponse']
 type AppointmentStatus = components['schemas']['AppointmentStatus']
@@ -85,14 +85,30 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
   const [conflictDetail, setConflictDetail] = useState<NeedsConfirmationDetail | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
-  const isDateInFuture = Boolean(date && date > today)
+  const isDateTimeInFuture = isLocalDateTimeInFuture(date, time, settings.timezone)
 
   const handleDateChange = (newDate: string) => {
     setDate(newDate)
-    if (newDate > today) {
-      setStatus('scheduled')
-    } else if (newDate < today && date >= today) {
+    // Пропускаем промежуточный ввод года в <input type="date"> (например, 0002-12-31)
+    if (!/^(19|20|21)\d{2}-\d{2}-\d{2}$/.test(newDate)) {
+      return
+    }
+    if (isLocalDateTimeInFuture(newDate, time, settings.timezone)) {
+      if (status === 'completed' || status === 'no_show') {
+        setStatus('scheduled')
+      }
+    } else if (newDate < today && date >= today && status === 'scheduled') {
       setStatus('completed')
+    }
+  }
+
+  const handleTimeChange = (newTime: string) => {
+    setTime(newTime)
+    if (
+      isLocalDateTimeInFuture(date, newTime, settings.timezone) &&
+      (status === 'completed' || status === 'no_show')
+    ) {
+      setStatus('scheduled')
     }
   }
 
@@ -298,7 +314,10 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
           {/* 2. Услуги */}
           <ServicePicker
             selectedIds={selectedServiceIds}
-            onChange={setSelectedServiceIds}
+            onChange={(ids) => {
+              setSelectedServiceIds(ids)
+              setValidationErrors((prev) => ({ ...prev, services: undefined }))
+            }}
             error={validationErrors.services}
           />
 
@@ -318,7 +337,7 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
                 type="time"
                 value={time}
                 step={slotStepSeconds}
-                onChange={(e) => setTime(e.target.value)}
+                onChange={(e) => handleTimeChange(e.target.value)}
                 className={`flex-1 h-11 px-3 rounded-btn border bg-surface text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary ${
                   validationErrors.time ? 'border-danger' : 'border-border'
                 }`}
@@ -345,7 +364,8 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
             <div className="grid grid-cols-2 gap-2">
               {STATUS_OPTIONS.map((st) => {
                 const isActive = status === st.id
-                const isDisabled = isDateInFuture && st.id !== 'scheduled'
+                const isDisabled =
+                  isDateTimeInFuture && (st.id === 'completed' || st.id === 'no_show')
                 return (
                   <button
                     key={st.id}
@@ -365,6 +385,11 @@ const AppointmentFormInner: React.FC<AppointmentFormSheetProps> = ({
                 )
               })}
             </div>
+            {isDateTimeInFuture ? (
+              <p className="text-[11px] text-muted leading-tight mt-1">
+                Статусы «Состоялась» и «Не пришёл» доступны после начала записи.
+              </p>
+            ) : null}
           </div>
 
           {/* 5. Цена */}

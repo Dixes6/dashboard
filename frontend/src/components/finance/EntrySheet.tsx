@@ -76,8 +76,12 @@ const EntrySheetInner: React.FC<{
     setAmountError(null)
     setTextError(null)
 
-    const num = Number(amount)
-    if (!amount.trim() || isNaN(num) || num < 1 || num > MAX_AMOUNT) {
+    const trimmedAmount = amount.trim()
+    const num = Number(trimmedAmount)
+    if (trimmedAmount.startsWith('-')) {
+      setAmountError('Сумма не может быть отрицательной')
+      valid = false
+    } else if (!trimmedAmount || !/^\d+$/.test(trimmedAmount) || num < 1 || num > MAX_AMOUNT) {
       setAmountError('Сумма должна быть от 1 до 100 000 000 рублей')
       valid = false
     }
@@ -174,7 +178,7 @@ const EntrySheetInner: React.FC<{
         label="Сумма (₽)"
         value={amount}
         onChange={(e) => {
-          setAmount(e.target.value.replace(/\D/g, ''))
+          setAmount(e.target.value.replace(/[^0-9-]/g, ''))
           if (amountError) setAmountError(null)
         }}
         error={amountError}

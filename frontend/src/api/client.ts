@@ -78,7 +78,7 @@ export async function apiClient<T>(
         detail = dataObj.detail
           .map((item) => {
             if (item && typeof item === 'object' && 'msg' in item) {
-              return String((item as { msg: unknown }).msg)
+              return String((item as { msg: unknown }).msg).replace(/^Value error,\s*/i, '')
             }
             return String(item)
           })

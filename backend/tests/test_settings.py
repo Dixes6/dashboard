@@ -126,11 +126,15 @@ def test_master_contact_url_allowlist(client: TestClient, test_user):
     )
     assert ok_www_max.status_code == 200
 
-    # Запрещённые схемы и домены -> 422
+    # Запрещённые схемы, домены и невалидные username/номера -> 422
     for bad_tg in (
         "http://t.me/valid_master",
         "https://evil.example/valid_master",
         "javascript:alert(1)",
+        "привет",
+        "@ab",
+        "12345",
+        "foo bar",
     ):
         assert client.put("/api/settings", json={"master_telegram": bad_tg}).status_code == 422
 
@@ -138,6 +142,10 @@ def test_master_contact_url_allowlist(client: TestClient, test_user):
         "http://wa.me/79990001122",
         "https://evil.example/79990001122",
         "javascript:alert(1)",
+        "привет",
+        "123",
+        "abc 79990001122",
+        "+7 999",
     ):
         assert client.put("/api/settings", json={"master_whatsapp": bad_wa}).status_code == 422
 

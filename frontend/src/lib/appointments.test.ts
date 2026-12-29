@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   computeTotals,
   computeEnd,
@@ -6,6 +6,7 @@ import {
   digitsOnly,
   formatGroupedServices,
   groupServiceSnapshots,
+  isLocalDateTimeInFuture,
   setServiceQuantity,
   splitClientSearchInput,
 } from './appointments'
@@ -153,5 +154,23 @@ describe('service quantities and grouping', () => {
       },
     ])
     expect(formatGroupedServices(items, ' + ')).toBe('Ремонт 1 ногтя × 2 + Маникюр')
+  })
+})
+
+describe('isLocalDateTimeInFuture', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('корректно сравнивает дату и время в заданном часовом поясе', () => {
+    vi.useFakeTimers()
+    // 2026-12-29 12:00 UTC -> 15:00 Europe/Moscow
+    vi.setSystemTime(new Date('2026-12-29T12:00:00Z'))
+
+    expect(isLocalDateTimeInFuture('2026-12-29', '15:01', 'Europe/Moscow')).toBe(true)
+    expect(isLocalDateTimeInFuture('2026-12-29', '15:00', 'Europe/Moscow')).toBe(false)
+    expect(isLocalDateTimeInFuture('2026-12-29', '14:59', 'Europe/Moscow')).toBe(false)
+    expect(isLocalDateTimeInFuture('2026-12-30', '09:00', 'Europe/Moscow')).toBe(true)
+    expect(isLocalDateTimeInFuture('2026-12-28', '23:59', 'Europe/Moscow')).toBe(false)
   })
 })

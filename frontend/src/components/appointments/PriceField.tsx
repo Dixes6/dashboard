@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { formatMoney } from '../../lib'
 
 interface PriceFieldProps {
@@ -20,14 +20,20 @@ export const PriceField: React.FC<PriceFieldProps> = ({ listPrice, value, onChan
     setUserEdited(value !== listPrice)
   }
 
-  // Обновляем цену при смене listPrice, если пользователь не менял вручную
+  // Обновляем поле ввода при смене listPrice, если пользователь не менял цену вручную
   if (listPrice !== prevListPrice) {
     setPrevListPrice(listPrice)
     if (!userEdited) {
       setInputValue(String(listPrice))
-      onChange(listPrice, false)
     }
   }
+
+  // Уведомляем родителя о новой цене по прайсу в эффекте, а не во время рендера
+  useEffect(() => {
+    if (!userEdited && value !== listPrice) {
+      onChange(listPrice, false)
+    }
+  }, [listPrice, value, userEdited, onChange])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value.replace(/\D/g, '')

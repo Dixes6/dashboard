@@ -28,6 +28,7 @@ import {
   digitsOnly,
   formatGroupedServices,
   groupServiceSnapshots,
+  isLocalDateTimeInFuture,
   type ServiceSnapshotLike,
 } from '../../lib/appointments'
 import { getClientTelegramHref } from '../../lib/telegramLinks'
@@ -73,30 +74,6 @@ const EDIT_BTN_CLASS =
 
 const SECONDARY_ACTION_BTN_CLASS =
   "relative shrink-0 inline-flex items-center justify-center text-sm font-semibold text-muted bg-surface border border-border hover:text-text hover:bg-bg hover:border-primary/30 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
-
-function isLocalDateTimeInFuture(dateStr: string, timeStr: string, timezone: string): boolean {
-  if (!dateStr || !timeStr) return false
-  const formatter = new Intl.DateTimeFormat('ru-RU', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
-  const parts = formatter.formatToParts(new Date())
-  const year = parts.find((p) => p.type === 'year')?.value ?? '0000'
-  const month = parts.find((p) => p.type === 'month')?.value ?? '01'
-  const day = parts.find((p) => p.type === 'day')?.value ?? '01'
-  const rawHour = parts.find((p) => p.type === 'hour')?.value ?? '00'
-  const hour = rawHour === '24' ? '00' : rawHour
-  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00'
-  const nowKey = `${year}-${month}-${day}T${hour}:${minute}`
-  const targetTime = formatTime(timeStr)
-  if (!targetTime) return false
-  return `${dateStr}T${targetTime}` > nowKey
-}
 
 // Внутренний компонент: сбрасывает все локальные состояния при переключении записи через key
 const AppointmentDetailInner: React.FC<{
@@ -434,8 +411,11 @@ const AppointmentDetailInner: React.FC<{
     }
   }
 
+  const conflictConfirmLabel =
+    editingSection === 'services' ? 'Всё равно изменить' : 'Всё равно перенести'
   const conflictCancelLabel =
     editingSection === 'services' ? 'Изменить услуги' : 'Изменить время'
+  const isAppointmentInFuture = isLocalDateTimeInFuture(origDate, origTime, settings.timezone)
 
   return (
     <div className="space-y-4 text-text font-sans pb-2">
@@ -445,7 +425,12 @@ const AppointmentDetailInner: React.FC<{
           dayAppointments={currentDayAppointments}
           workWindows={currentWorkWindows}
           onConfirm={handleForceSave}
-          onCancel={() => setConflictDetail(null)}
+          onCancel={() => {
+            setConflictDetail(null)
+            setConfirmReschedule(false)
+            setConfirmServices(false)
+          }}
+          confirmLabel={conflictConfirmLabel}
           cancelLabel={conflictCancelLabel}
           isLoading={updateAppointment.isPending}
         />
@@ -508,16 +493,21 @@ const AppointmentDetailInner: React.FC<{
             <div className="grid grid-cols-2 gap-2">
               {STATUSES.map((st) => {
                 const isActive = appointment.status === st.id
+                const isStatusBlocked =
+                  isAppointmentInFuture && (st.id === 'completed' || st.id === 'no_show')
+                const isDisabled = updateAppointment.isPending || isStatusBlocked
                 return (
                   <button
                     key={st.id}
                     type="button"
-                    disabled={updateAppointment.isPending}
+                    disabled={isDisabled}
                     onClick={() => handleStatusChange(st.id)}
-                    className={`min-h-[44px] h-11 py-2 px-3 rounded-btn text-sm font-semibold leading-tight flex items-center justify-center text-center transition-all cursor-pointer border select-none ${
-                      isActive
-                        ? st.activeClass
-                        : 'bg-bg text-muted border-border hover:border-primary/40'
+                    className={`min-h-[44px] h-11 py-2 px-3 rounded-btn text-sm font-semibold leading-tight flex items-center justify-center text-center transition-all border select-none ${
+                      isStatusBlocked
+                        ? 'opacity-40 bg-bg text-muted border-border cursor-not-allowed'
+                        : isActive
+                          ? `${st.activeClass} cursor-pointer`
+                          : 'bg-bg text-muted border-border hover:border-primary/40 cursor-pointer'
                     }`}
                   >
                     {st.label}
@@ -526,7 +516,9 @@ const AppointmentDetailInner: React.FC<{
               })}
             </div>
             <p className="text-[11px] text-muted leading-tight mt-1">
-              В доход идут только состоявшиеся записи.
+              {isAppointmentInFuture
+                ? 'В доход идут только состоявшиеся записи. Статусы «Состоялась» и «Не пришёл» доступны после начала записи.'
+                : 'В доход идут только состоявшиеся записи.'}
             </p>
           </div>
 

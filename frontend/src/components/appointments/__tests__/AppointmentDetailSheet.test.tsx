@@ -252,7 +252,7 @@ describe('AppointmentDetailSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Да, изменить' }))
 
     expect(await screen.findByRole('button', { name: 'Изменить услуги' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Всё равно записать' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Всё равно изменить' }))
 
     await waitFor(() => {
       expect(patchBodies).toHaveLength(2)
@@ -346,5 +346,72 @@ describe('AppointmentDetailSheet', () => {
     expect(screen.getByText('Вы действительно хотите изменить услуги?')).toBeTruthy()
     expect(screen.getByText(/Итоговая цена останется прежней/)).toBeTruthy()
     expect(screen.queryByText(/10:00–11:00 \(1 ч\)/)).toBeNull()
+  })
+
+  it('disables completed and no_show statuses while keeping cancelled enabled for future appointments', () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(jsonResponse({ work_windows: [], appointments: [] })),
+    )
+
+    renderSheet(
+      makeAppointment({
+        local_date: '2030-05-10',
+        local_start_time: '10:00:00',
+      }),
+    )
+
+    expect(
+      (screen.getByRole('button', { name: 'Запланирована' }) as HTMLButtonElement).disabled,
+    ).toBe(false)
+    expect(
+      (screen.getByRole('button', { name: 'Отменена' }) as HTMLButtonElement).disabled,
+    ).toBe(false)
+    expect(
+      (screen.getByRole('button', { name: 'Состоялась' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(
+      (screen.getByRole('button', { name: 'Не пришёл' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    expect(
+      screen.getByText(/Статусы «Состоялась» и «Не пришёл» доступны после начала записи/),
+    ).toBeTruthy()
+  })
+
+  it('shows reschedule-specific confirm label on 409 conflict', async () => {
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.includes('/api/appointments/10') && init?.method === 'PATCH') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              detail: {
+                code: 'needs_confirmation',
+                warnings: ['outside_work_window'],
+                overlapping_ids: [],
+              },
+            },
+            409,
+          ),
+        )
+      }
+      return Promise.resolve(jsonResponse({ work_windows: [], appointments: [] }))
+    })
+
+    renderSheet(makeAppointment())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить дату и время' }))
+    fireEvent.change(screen.getByLabelText('Новое время записи'), {
+      target: { value: '12:00' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Да, перенести' }))
+
+    expect(await screen.findByRole('button', { name: 'Всё равно перенести' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Всё равно записать' })).toBeNull()
+
+    // «Изменить время» возвращает сразу к полям даты и времени, а не к подтверждению
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить время' }))
+    expect(screen.getByLabelText('Новое время записи')).toBeTruthy()
+    expect(screen.queryByText('Вы действительно хотите перенести запись?')).toBeNull()
   })
 })
