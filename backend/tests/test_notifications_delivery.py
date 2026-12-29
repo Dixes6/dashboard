@@ -441,6 +441,183 @@ def test_manual_appointment_notifies_only_linked_future_scheduled(
     assert calls == []
 
 
+def test_reschedule_appointment_notifies_only_linked_future_scheduled(
+    client: TestClient,
+    test_user,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    tz = zoneinfo.ZoneInfo("Europe/Moscow")
+    future_date_1 = date.today() + timedelta(days=4)
+    future_date_2 = date.today() + timedelta(days=5)
+    past_date = date.today() - timedelta(days=2)
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "123:TOKEN")
+
+    calls: list[dict[str, Any]] = []
+    _mock_httpx_post(monkeypatch, calls, status=200)
+
+    async def _seed():
+        async with async_test_session_maker() as session:
+            session.add(Setting(id=1, business_name="Студия", timezone="Europe/Moscow"))
+            svc = Service(name="Маникюр", price=1800, duration_minutes=60, is_active=True)
+            linked_c = Client(name="Лена", phone="79992221001")
+            unlinked_c = Client(name="Вика", phone="79992221002")
+            session.add_all([svc, linked_c, unlinked_c])
+            await session.flush()
+            session.add(
+                TelegramAccount(
+                    telegram_user_id=9_002_100_001,
+                    name="Лена",
+                    phone="79992221001",
+                    client_id=linked_c.id,
+                )
+            )
+            session.add(
+                WorkWindow(
+                    date=future_date_1,
+                    start_time=datetime(2026, 1, 1, 9, 0).time(),
+                    end_time=datetime(2026, 1, 1, 20, 0).time(),
+                )
+            )
+            session.add(
+                WorkWindow(
+                    date=future_date_2,
+                    start_time=datetime(2026, 1, 1, 9, 0).time(),
+                    end_time=datetime(2026, 1, 1, 20, 0).time(),
+                )
+            )
+            await session.commit()
+            return svc.id, linked_c.id, unlinked_c.id
+
+    svc_id, linked_id, unlinked_id = asyncio.run(_seed())
+    _login(client, test_user)
+
+    dt_1 = datetime(
+        future_date_1.year, future_date_1.month, future_date_1.day, 10, 0, tzinfo=tz
+    ).astimezone(timezone.utc)
+    dt_2 = datetime(
+        future_date_2.year, future_date_2.month, future_date_2.day, 14, 30, tzinfo=tz
+    ).astimezone(timezone.utc)
+    dt_outside = datetime(
+        future_date_2.year, future_date_2.month, future_date_2.day, 22, 0, tzinfo=tz
+    ).astimezone(timezone.utc)
+    dt_past = datetime(
+        past_date.year, past_date.month, past_date.day, 12, 0, tzinfo=tz
+    ).astimezone(timezone.utc)
+
+    # Создаём записи (очищаем calls от уведомлений о создании)
+    res_linked = client.post(
+        "/api/appointments",
+        json={
+            "client_id": linked_id,
+            "service_ids": [svc_id],
+            "starts_at": dt_1.isoformat(),
+            "force": True,
+        },
+    )
+    assert res_linked.status_code == 201
+    linked_appt_id = res_linked.json()["id"]
+
+    res_unlinked = client.post(
+        "/api/appointments",
+        json={
+            "client_id": unlinked_id,
+            "service_ids": [svc_id],
+            "starts_at": (dt_1 + timedelta(hours=2)).isoformat(),
+            "force": True,
+        },
+    )
+    assert res_unlinked.status_code == 201
+    unlinked_appt_id = res_unlinked.json()["id"]
+
+    res_cancelled = client.post(
+        "/api/appointments",
+        json={
+            "client_id": linked_id,
+            "service_ids": [svc_id],
+            "starts_at": (dt_1 + timedelta(hours=4)).isoformat(),
+            "status": "cancelled",
+            "force": True,
+        },
+    )
+    assert res_cancelled.status_code == 201
+    cancelled_appt_id = res_cancelled.json()["id"]
+
+    # 1. Изменение только заметки -> уведомление не уходит
+    calls.clear()
+    res_note = client.patch(
+        f"/api/appointments/{linked_appt_id}",
+        json={"note": "Френч"},
+    )
+    assert res_note.status_code == 200
+    assert calls == []
+
+    # 2. Передача того же starts_at -> уведомление не уходит
+    res_same = client.patch(
+        f"/api/appointments/{linked_appt_id}",
+        json={"starts_at": dt_1.isoformat(), "force": True},
+    )
+    assert res_same.status_code == 200
+    assert calls == []
+
+    # 3. Конфликт 409 (вне рабочего окна, без force) -> уведомление не уходит
+    res_409 = client.patch(
+        f"/api/appointments/{linked_appt_id}",
+        json={"starts_at": dt_outside.isoformat(), "force": False},
+    )
+    assert res_409.status_code == 409
+    assert calls == []
+
+    # 4. Успешный перенос будущей scheduled записи -> уходит с «Было:» и «Стало:»
+    res_move = client.patch(
+        f"/api/appointments/{linked_appt_id}",
+        json={"starts_at": dt_2.isoformat(), "force": True},
+    )
+    assert res_move.status_code == 200
+    assert len(calls) == 1
+    assert calls[0]["url"].endswith("/sendMessage")
+    assert calls[0]["json"]["chat_id"] == 9_002_100_001
+    text = calls[0]["json"]["text"]
+    assert "перенесена" in text
+    assert f"Было: {future_date_1.strftime('%d.%m.%Y')} в 10:00" in text
+    assert f"Стало: {future_date_2.strftime('%d.%m.%Y')} в 14:30" in text
+    assert "Маникюр" in text
+    assert "1 800 ₽" in text
+
+    # 5. Перенос непривязанного клиента -> не уходит
+    calls.clear()
+    res_unlinked_move = client.patch(
+        f"/api/appointments/{unlinked_appt_id}",
+        json={"starts_at": (dt_2 + timedelta(hours=2)).isoformat(), "force": True},
+    )
+    assert res_unlinked_move.status_code == 200
+    assert calls == []
+
+    # 6. Перенос отменённой записи -> не уходит
+    res_cancelled_move = client.patch(
+        f"/api/appointments/{cancelled_appt_id}",
+        json={"starts_at": (dt_2 + timedelta(hours=3)).isoformat(), "force": True},
+    )
+    assert res_cancelled_move.status_code == 200
+    assert calls == []
+
+    # 7. Перенос в прошлое -> не уходит
+    res_past_move = client.patch(
+        f"/api/appointments/{linked_appt_id}",
+        json={"starts_at": dt_past.isoformat(), "force": True},
+    )
+    assert res_past_move.status_code == 200
+    assert calls == []
+
+    # 8. Ошибка Telegram API при переносе обратно в будущее -> всё равно 200
+    _mock_httpx_post(monkeypatch, calls, status=httpx.ConnectError("network down"))
+    res_err_move = client.patch(
+        f"/api/appointments/{linked_appt_id}",
+        json={"starts_at": dt_2.isoformat(), "force": True},
+    )
+    assert res_err_move.status_code == 200
+    assert len(calls) == 1
+
+
 def test_web_push_endpoints_upsert_and_unsubscribe(
     client: TestClient,
     test_user,

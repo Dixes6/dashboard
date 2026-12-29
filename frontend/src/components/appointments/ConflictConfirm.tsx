@@ -13,6 +13,7 @@ interface ConflictConfirmProps {
   onSelectExisting?: (match: DuplicateClientMatch) => void
   onConfirm: () => void
   onCancel: () => void
+  cancelLabel?: string
   isLoading?: boolean
 }
 
@@ -110,6 +111,7 @@ export const ConflictConfirm: React.FC<ConflictConfirmProps> = (props) => {
     workWindows = [],
     onConfirm,
     onCancel,
+    cancelLabel = 'Изменить время',
     isLoading,
   } = props
   if (!detail) return null
@@ -216,7 +218,7 @@ export const ConflictConfirm: React.FC<ConflictConfirmProps> = (props) => {
           disabled={isLoading}
           className="flex-1 h-11 min-h-[44px] bg-surface border border-border text-text rounded-btn text-sm font-semibold flex items-center justify-center transition-colors hover:bg-bg cursor-pointer disabled:opacity-60"
         >
-          Изменить время
+          {cancelLabel}
         </button>
       </div>
     </div>

@@ -182,6 +182,27 @@ async def notify_client_manual_appointment_created(
     return await send_telegram_message(chat_id, text)
 
 
+async def notify_client_appointment_rescheduled(
+    chat_id: int,
+    old_starts_at_utc: datetime,
+    new_starts_at_utc: datetime,
+    tz_name: str,
+    service_names: list[str],
+    total_price: int,
+) -> bool:
+    old_date_str, old_time_str = _format_local_datetime(old_starts_at_utc, tz_name)
+    new_date_str, new_time_str = _format_local_datetime(new_starts_at_utc, tz_name)
+    services_text = format_grouped_service_names(service_names)
+    text = (
+        "Ваша запись перенесена.\n"
+        f"Было: {old_date_str} в {old_time_str}\n"
+        f"Стало: {new_date_str} в {new_time_str}\n"
+        f"Услуги: {services_text}\n"
+        f"Сумма: {_format_price_rub(total_price)}"
+    )
+    return await send_telegram_message(chat_id, text)
+
+
 async def handle_telegram_update(update: dict[str, Any]) -> None:
     """Обрабатывает входящий update от Telegram Bot API (команда /start)."""
     message = update.get("message")

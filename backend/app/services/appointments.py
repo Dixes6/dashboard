@@ -29,7 +29,10 @@ from app.services.clients import (
     load_latest_telegram_accounts_by_client_ids,
 )
 from app.services.settings import get_or_create_settings
-from app.services.telegram_bot import notify_client_manual_appointment_created
+from app.services.telegram_bot import (
+    notify_client_appointment_rescheduled,
+    notify_client_manual_appointment_created,
+)
 
 APPOINTMENT_LOCK_KEY = 42_424_242
 
@@ -408,6 +411,7 @@ async def update_appointment(
     tz_name = settings_obj.timezone
 
     old_status = appointment.status
+    old_starts_at = appointment.starts_at
 
     if data.starts_at is not None:
         final_starts_at_utc = to_utc(data.starts_at, tz_name)
@@ -433,7 +437,7 @@ async def update_appointment(
             raise ValueError(f"Клиент с id={data.client_id} не найден")
         appointment.client_id = data.client_id
 
-    if data.note is not None:
+    if "note" in data.model_fields_set:
         appointment.note = data.note
 
     if data.status is not None:
@@ -546,7 +550,27 @@ async def update_appointment(
 
     loaded = await _load_appointment(db, appointment_id)
     tg_map = await load_latest_telegram_accounts_by_client_ids(db, [loaded.client_id])
-    return _build_appointment_dict(loaded, tz_name, warnings, tg_map.get(loaded.client_id))
+    tg_account = tg_map.get(loaded.client_id)
+
+    if (
+        tg_account is not None
+        and loaded.status == AppointmentStatus.SCHEDULED
+        and loaded.starts_at != old_starts_at
+        and loaded.starts_at > datetime.now(timezone.utc)
+    ):
+        await notify_client_appointment_rescheduled(
+            chat_id=tg_account.telegram_user_id,
+            old_starts_at_utc=old_starts_at,
+            new_starts_at_utc=loaded.starts_at,
+            tz_name=tz_name,
+            service_names=[
+                s.name_snapshot
+                for s in sorted(loaded.appointment_services, key=lambda item: item.position)
+            ],
+            total_price=loaded.final_price,
+        )
+
+    return _build_appointment_dict(loaded, tz_name, warnings, tg_account)
 
 
 async def delete_appointment(db: AsyncSession, appointment_id: int) -> bool:

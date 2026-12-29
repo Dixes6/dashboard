@@ -1187,4 +1187,42 @@ def test_patch_reschedule_completed_appointment_to_future_returns_422(
     assert "Статусы 'completed' и 'no_show' запрещены для записей в будущем" in patch_res.text
 
 
+def test_patch_clear_note_with_null(client: TestClient, test_user):
+    """PATCH {"note": null} clears existing note while omitting note leaves it intact."""
+    _login(client, test_user)
+    svc = _create_service(client, duration=60)
+    cl = _create_client_via_api(client)
+
+    res = client.post(
+        "/api/appointments",
+        json={
+            "client_id": cl["id"],
+            "starts_at": "2024-05-21T10:00:00",
+            "service_ids": [svc["id"]],
+            "status": "completed",
+            "note": "Первоначальная заметка",
+            "force": True,
+        },
+    )
+    assert res.status_code == 201
+    appt_id = res.json()["id"]
+    assert res.json()["note"] == "Первоначальная заметка"
+
+    # PATCH without note field -> keeps existing note
+    res_keep = client.patch(
+        f"/api/appointments/{appt_id}",
+        json={"final_price": 1500},
+    )
+    assert res_keep.status_code == 200
+    assert res_keep.json()["note"] == "Первоначальная заметка"
+
+    # PATCH with note: null -> clears note
+    res_clear = client.patch(
+        f"/api/appointments/{appt_id}",
+        json={"note": None},
+    )
+    assert res_clear.status_code == 200
+    assert res_clear.json()["note"] is None
+
+
 
