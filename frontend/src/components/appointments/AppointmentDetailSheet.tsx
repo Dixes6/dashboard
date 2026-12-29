@@ -844,9 +844,14 @@ const AppointmentDetailInner: React.FC<{
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="text-sm font-semibold text-text block">Итого к оплате</span>
+              <div className="space-y-2.5">
+                <div className="space-y-0.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-semibold text-text">Итого к оплате</span>
+                    <span className="text-xl font-extrabold text-text font-sans whitespace-nowrap">
+                      {formatMoney(appointment.final_price)}
+                    </span>
+                  </div>
                   {appointment.price_overridden || appointment.final_price !== appointment.list_price ? (
                     <span className="text-sm text-muted line-through block">
                       По прайсу: {formatMoney(appointment.list_price)}
@@ -856,16 +861,13 @@ const AppointmentDetailInner: React.FC<{
                       По прайсу: {formatMoney(appointment.list_price)}
                     </span>
                   )}
-                  <span className="text-xl font-extrabold text-text font-sans">
-                    {formatMoney(appointment.final_price)}
-                  </span>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-2 shrink-0">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => openSection('price')}
-                    className={EDIT_BTN_CLASS}
+                    className={`${EDIT_BTN_CLASS} flex-1`}
                   >
                     Изменить цену
                   </button>
@@ -874,7 +876,7 @@ const AppointmentDetailInner: React.FC<{
                     <button
                       type="button"
                       onClick={() => setConfirmResetPrice(true)}
-                      className={SECONDARY_ACTION_BTN_CLASS}
+                      className={`${SECONDARY_ACTION_BTN_CLASS} flex-1`}
                     >
                       Сбросить цену
                     </button>

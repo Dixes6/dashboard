@@ -328,7 +328,13 @@ export const FinancePage: React.FC = () => {
             <span className="text-sm font-semibold text-text">Популярная услуга</span>
             <span className="text-base font-bold text-text font-sans mt-0.5">
               {stats?.top_service ? (
-                `${stats.top_service.name} · ${pluralRu(stats.top_service.count, 'раз', 'раза', 'раз')} · ${formatMoney(stats.top_service.revenue)}`
+                <>
+                  {stats.top_service.name} ·{' '}
+                  <span className="whitespace-nowrap">
+                    {pluralRu(stats.top_service.count, 'раз', 'раза', 'раз')}
+                  </span>{' '}
+                  · <span className="whitespace-nowrap">{formatMoney(stats.top_service.revenue)}</span>
+                </>
               ) : (
                 '—'
               )}

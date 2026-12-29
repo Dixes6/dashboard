@@ -105,8 +105,8 @@ export const Calendar: React.FC<CalendarProps> = ({
           }
 
           if (isCurrentToday) {
-            // Золотая обводка --accent у сегодняшнего
-            markerClasses += ' ring-2 ring-accent'
+            // Золотая обводка --accent у сегодняшнего дня с белым зазором
+            markerClasses += ' ring-2 ring-accent ring-offset-2 ring-offset-surface'
           }
 
           return (

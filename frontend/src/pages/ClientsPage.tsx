@@ -258,12 +258,9 @@ export const ClientsPage: React.FC = () => {
     <div className="flex-1 flex flex-col gap-4 pb-6 font-sans">
       {/* Top Header Block */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-2xl font-heading font-semibold text-text">Клиенты</h2>
-          <span className="text-sm text-muted font-medium">
-            Клиентов всего: {totalClientsCount}
-          </span>
-        </div>
+        <span className="text-sm text-muted font-medium">
+          Клиентов всего: {totalClientsCount}
+        </span>
 
         <Button
           variant="primary"

@@ -448,19 +448,28 @@ export const HomePage: React.FC = () => {
 
         {/* Блок выбранного дня */}
         <Card className="p-4 sm:p-5">
-          <div className="flex flex-col gap-1.5 mb-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="font-heading font-bold text-text text-[22px] leading-tight">
+          <div className="flex flex-col gap-2.5 mb-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_8.25rem] gap-x-2.5 sm:gap-x-3 items-start">
+              <h2 className="min-w-0 font-heading font-bold text-text text-[22px] leading-tight">
                 {formatDayHeader(selectedDate, timezone)}
               </h2>
-              <span className="text-sm font-extrabold text-text font-sans shrink-0">
-                Доход: {formatMoney(day?.total_income ?? 0)}
-              </span>
+              <div className="min-w-0 flex flex-col items-end gap-0.5 text-right justify-self-end">
+                <span className="text-sm font-extrabold text-text font-sans leading-tight">
+                  Доход:{' '}
+                  <span className="whitespace-nowrap">{formatMoney(day?.total_income ?? 0)}</span>
+                </span>
+                {hasExpectedIncome ? (
+                  <span className="text-sm text-muted leading-tight">
+                    Ожидается:{' '}
+                    <span className="whitespace-nowrap">{formatMoney(day.expected_income)}</span>
+                  </span>
+                ) : null}
+              </div>
             </div>
 
             {/* Нижняя строка шапки: Рабочее время и кнопка «Изменить» */}
-            <div className="flex items-center justify-between gap-2 text-sm text-muted">
-              <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
+            <div className="grid grid-cols-[minmax(0,1fr)_8.25rem] gap-x-2.5 sm:gap-x-3 items-center text-sm text-muted">
+              <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
                 {workWindows.length > 0 ? (
                   <>
                     <span className="font-semibold text-text">Рабочее время:</span>
@@ -479,19 +488,13 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenWorkWindowsSheet}
-                className="relative shrink-0 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
+                className="relative justify-self-end inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-primary-ink bg-surface border border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50 h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0"
                 aria-label="Изменить рабочее время"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Изменить</span>
               </button>
             </div>
-
-            {hasExpectedIncome ? (
-              <span className="text-sm text-muted leading-tight">
-                Ожидается: {formatMoney(day.expected_income)}
-              </span>
-            ) : null}
           </div>
 
           {/* Список записей */}
@@ -519,9 +522,9 @@ export const HomePage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedAppointment(apt)}
-                        className="w-full py-3 flex items-start justify-between text-left cursor-pointer transition-colors hover:bg-border/20 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-h-[44px]"
+                        className="w-full py-3 grid grid-cols-[minmax(0,1fr)_8.25rem] gap-x-2.5 sm:gap-x-3 items-start text-left cursor-pointer transition-colors hover:bg-border/20 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary min-h-[44px]"
                       >
-                        <div className="flex-1 min-w-0 flex flex-col pr-2">
+                        <div className="min-w-0 flex flex-col">
                           <span className="text-sm text-muted leading-tight">
                             {formatTime(apt.local_start_time)}
                           </span>
@@ -533,15 +536,15 @@ export const HomePage: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="flex flex-col items-end gap-1.5 shrink-0 min-w-fit">
-                          <div className="flex items-baseline justify-end gap-1.5">
+                        <div className="min-w-0 flex flex-col items-end gap-1.5 text-right justify-self-end">
+                          <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5">
                             {apt.price_overridden && (
-                              <span className="text-sm text-muted line-through font-normal">
+                              <span className="text-sm text-muted line-through font-normal whitespace-nowrap">
                                 {formatMoney(apt.list_price)}
                               </span>
                             )}
                             <span
-                              className={`text-base font-extrabold font-sans ${isCancelledOrNoShow ? 'text-muted' : 'text-text'}`}
+                              className={`text-base font-extrabold font-sans whitespace-nowrap ${isCancelledOrNoShow ? 'text-muted' : 'text-text'}`}
                             >
                               {formatMoney(apt.final_price)}
                             </span>
@@ -561,12 +564,12 @@ export const HomePage: React.FC = () => {
       </div>
 
       {/* Нижняя панель */}
-      <footer className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] border-t border-border bg-surface/95 backdrop-blur-md px-4 pt-2 pb-4 [padding-bottom:calc(1rem+env(safe-area-inset-bottom))] z-30">
-        <div className="flex gap-2">
+      <footer className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] border-t border-border bg-surface/95 backdrop-blur-md px-3 pt-2 pb-4 [padding-bottom:calc(1rem+env(safe-area-inset-bottom))] z-30">
+        <div className="flex gap-1.5">
           <button
             type="button"
             onClick={() => setAppointmentSheetOpen(true)}
-            className="flex-1 bg-primary text-surface h-12 min-h-[48px] rounded-btn font-medium text-base flex items-center justify-center gap-2 shadow-soft hover:opacity-95 transition-opacity cursor-pointer"
+            className="flex-1 bg-primary text-surface h-12 min-h-[48px] px-2 rounded-btn font-semibold text-[15px] flex items-center justify-center gap-1 shadow-soft hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
           >
             <span className="text-lg leading-none">+</span>
             Запись
@@ -574,7 +577,7 @@ export const HomePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setIncomeSheetOpen(true)}
-            className="flex-1 bg-surface border-[1.5px] border-primary text-primary-ink font-bold h-12 min-h-[48px] rounded-btn text-base flex items-center justify-center gap-2 hover:bg-primary-soft/30 transition-colors cursor-pointer"
+            className="flex-1 bg-surface border-[1.5px] border-primary text-primary-ink font-bold h-12 min-h-[48px] px-2 rounded-btn text-[15px] flex items-center justify-center gap-1 hover:bg-primary-soft/30 transition-colors cursor-pointer whitespace-nowrap"
           >
             <span className="text-lg leading-none">+</span>
             Доход
@@ -582,7 +585,7 @@ export const HomePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setExpenseSheetOpen(true)}
-            className="flex-1 bg-surface border-[1.5px] border-primary text-primary-ink font-bold h-12 min-h-[48px] rounded-btn text-base flex items-center justify-center gap-2 hover:bg-primary-soft/30 transition-colors cursor-pointer"
+            className="flex-1 bg-surface border-[1.5px] border-primary text-primary-ink font-bold h-12 min-h-[48px] px-2 rounded-btn text-[15px] flex items-center justify-center gap-1 hover:bg-primary-soft/30 transition-colors cursor-pointer whitespace-nowrap"
           >
             <span className="text-lg leading-none">+</span>
             Расход

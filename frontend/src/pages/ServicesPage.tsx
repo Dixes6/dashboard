@@ -249,33 +249,6 @@ export const ServicesPage: React.FC = () => {
     <div className="flex-1 flex flex-col gap-5 pb-6">
       {/* Header section */}
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-2xl font-heading font-semibold text-text">Услуги</h2>
-          {activeServices.length > 1 ? (
-            <button
-              type="button"
-              onClick={() => setIsSorting((prev) => !prev)}
-              aria-pressed={isSorting}
-              className={`relative shrink-0 inline-flex items-center justify-center gap-1.5 text-sm font-semibold h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap border after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 ${
-                isSorting
-                  ? 'bg-primary text-surface border-primary shadow-soft'
-                  : 'text-primary-ink bg-surface border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50'
-              }`}
-            >
-              {isSorting ? (
-                <>
-                  <Check className="w-3.5 h-3.5 shrink-0" />
-                  <span>Готово</span>
-                </>
-              ) : (
-                <>
-                  <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
-                  <span>Порядок</span>
-                </>
-              )}
-            </button>
-          ) : null}
-        </div>
         <div className="grid grid-cols-2 gap-2 w-full">
           <Button
             type="button"
@@ -297,6 +270,37 @@ export const ServicesPage: React.FC = () => {
             <span>Добавить услугу</span>
           </Button>
         </div>
+        {activeServices.length > 0 ? (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-muted font-medium">
+              Активных услуг: {activeServices.length}
+            </span>
+            {activeServices.length > 1 ? (
+              <button
+                type="button"
+                onClick={() => setIsSorting((prev) => !prev)}
+                aria-pressed={isSorting}
+                className={`relative shrink-0 inline-flex items-center justify-center gap-1.5 text-sm font-semibold h-8 px-3 rounded-btn transition-colors cursor-pointer whitespace-nowrap border after:content-[''] after:absolute after:-inset-y-1.5 after:inset-x-0 ${
+                  isSorting
+                    ? 'bg-primary text-surface border-primary shadow-soft'
+                    : 'text-primary-ink bg-surface border-primary/30 hover:bg-primary-soft/50 hover:border-primary/50'
+                }`}
+              >
+                {isSorting ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    <span>Готово</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                    <span>Порядок</span>
+                  </>
+                )}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Active services list */}
